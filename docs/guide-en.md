@@ -4,15 +4,14 @@ A native, local-only activity journal for macOS. Write what you did, one line at
 
 ## Everyday use
 
-- Click the menu bar note icon to show or hide the line. Click today to write.
-- Return appends an entry. Shift + Return inserts a newline inside the same entry; when multiple non-empty lines are present, an optional **Split lines** button also lets you append each line separately. Inline edits save with `⌘↩` and cancel with `Esc` (and `Esc` closes the editor when not editing an entry). The editor respects marked text during IME composition.
-- Inside any day's editor, click **Week** to return directly to the clothesline (syncing it to that week) or jump straight to **Week in review**, and use `<` / `>` (`⌘[` / `⌘]`) to step across days without losing window position. Explicitly toggling the clothesline via the menu bar or `⌃⌥L` dismisses open panels cleanly and reveals the line, and minimizing a window no longer locks out the clothesline.
+- Press **Control + Option + N** (or click Quick capture in the menu bar / `+ Add a line` on the clothesline) for the compact floating Quick Capture panel: type a line, hit Return to save immediately, see today's latest entries underneath, and press Esc to return to your work.
+- Press **Control + Option + J** (or click any day on the clothesline) to open the unified **Journal** workspace: browse your seven-day sidebar with live `⌘F` global search and calendar jump, switch between **Day** (`⌘1`) and **Week** (`⌘2`) digest in one window, double-click any entry to edit inline (`⌘↩` to save, `Esc` to cancel), hover for quick edit/copy/delete actions, and undo accidental deletes with `⌘Z`.
+- Click the menu bar note icon or press **Control + Option + L** to show or hide the playful clothesline. Drag cards horizontally to reorder, pull the rope, double-click it to tidy, or click **Tidy the line**. Rearranging never changes journal dates or contents.
+- Return appends an entry. Shift + Return inserts a newline inside the same entry; when multiple non-empty lines are present, an optional **Split lines** button lets you append each line separately. The editor respects marked text during IME composition.
 - Today and all past days support adding, editing and deleting entries. Editing can continue in the same note across midnight. Future dates remain unavailable until that day arrives.
-- Drag cards horizontally to reorder; vertical movement springs back. Pull the rope, double-click it to tidy, or click the sparkle button. Rearranging never changes journal dates or contents.
-- Weekdays appear by default. Enable weekends in Settings; days with weekend entries and today's weekend card always remain visible. At most seven cards appear, and previous weeks remain available.
-- Week in review shows entries in date order, lets you search all notes and dates with `⌘F`, jump to any week via the calendar picker, return directly to the clothesline, and copy the week or export Markdown. Week labels automatically include the year when viewing another year or cross-year week.
-- Control + Option + N opens today's editor; Control + Option + L toggles the line. A conflicting system/app shortcut may prevent registration; menu bar actions are always available.
-- The central 360 points of the top screen edge reveal the line. Disable this behavior in Settings or pin the line to keep it visible.
+- Weekdays appear by default on the clothesline. Enable weekends in Settings; days with weekend entries and today's weekend card always remain visible. At most seven cards appear, and previous weeks remain available.
+- Settings uses a clean macOS sidebar organized into Clothesline & order, Appearance & language, Gentle reminders, Data & privacy, and App updates.
+- The central 360 points of the top screen edge reveal the line when enabled in Settings. Pin the line to keep it visible.
 
 ## Appearance and accessibility
 
