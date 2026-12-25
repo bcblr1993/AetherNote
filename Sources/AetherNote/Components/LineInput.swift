@@ -58,11 +58,13 @@ final class LineTextView: NSTextView {
     }
 }
 
+/// Borderless, native AppKit text input for direct inline page writing and editing.
 struct LineInput: NSViewRepresentable {
     @Binding var text: String
     var label: String
     var mode: InputMode = .compose
-    var fontSize: CGFloat = 14.5
+    var fontSize: CGFloat = 15
+    var inset: NSSize = NSSize(width: 0, height: 4)
     var focusToken: Int = 0
     var submit: () -> Void
     var cancel: (() -> Void)? = nil
@@ -80,7 +82,8 @@ struct LineInput: NSViewRepresentable {
         view.drawsBackground = false
         view.textColor = .labelColor
         view.insertionPointColor = .controlAccentColor
-        view.textContainerInset = NSSize(width: mode == .edit ? 8 : 10, height: mode == .edit ? 8 : 10)
+        view.textContainerInset = inset
+        view.textContainer?.lineFragmentPadding = 0
         view.isVerticallyResizable = true
         view.isHorizontallyResizable = false
         view.autoresizingMask = [.width]
@@ -104,6 +107,7 @@ struct LineInput: NSViewRepresentable {
         view.submit = submit
         view.cancel = cancel
         view.font = .systemFont(ofSize: fontSize)
+        view.textContainerInset = inset
         view.setAccessibilityLabel(label)
         view.setAccessibilityIdentifier(mode == .compose ? "entry-input" : "entry-edit-input")
         view.appearance = NSAppearance(named: context.environment.colorScheme == .dark ? .darkAqua : .aqua)

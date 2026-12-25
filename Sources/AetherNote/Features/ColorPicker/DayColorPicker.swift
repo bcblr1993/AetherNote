@@ -14,36 +14,11 @@ extension DayColor {
     }
 }
 
-struct DayColorButton: View {
-    @EnvironmentObject var model: AppModel
-    let day: Day
-    var compactHeight: Bool = false
-    @State private var presented = false
-
-    var body: some View {
-        Button { presented.toggle() } label: {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(model.dayColor(day).tint)
-                    .frame(width: 11, height: 11)
-                    .overlay(Circle().strokeBorder(.primary.opacity(0.18), lineWidth: 0.5))
-                Text(model.l("dayColor")).fixedSize()
-            }
-        }
-        .buttonStyle(GlassButton(height: compactHeight ? Tokens.Control.sm : Tokens.Control.md))
-        .help(model.l("dayColor"))
-        .accessibilityLabel(model.l("dayColor"))
-        .accessibilityValue(model.l(model.dayColor(day).nameKey))
-        .popover(isPresented: $presented, attachmentAnchor: .point(.bottomLeading), arrowEdge: .bottom) {
-            DayColorPicker(day: day).environmentObject(model)
-        }
-    }
-}
-
 struct DayColorPicker: View {
     @EnvironmentObject var model: AppModel
     let day: Day
     @State private var hex = ""
+
     private var selected: DayColor { model.dayColor(day) }
     private var pendingRGB: UInt32? { DayColor(hex: hex)?.rgb }
     private var custom: Binding<Color> {
@@ -58,29 +33,23 @@ struct DayColorPicker: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(model.l("dayColor")).font(.system(size: 15, weight: .semibold))
                     Text("\(model.weekday(day)) · \(model.shortDate(day))")
-                        .font(.system(size: 11))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
                 }
                 Spacer()
                 StatusPill(text: model.l(selected.isCustom ? "colorPersonal" : "colorAutomatic"))
             }
 
             HStack(alignment: .top, spacing: 12) {
-                RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                    .fill(preview)
-                    .frame(width: 4, height: 34)
+                RoundedRectangle(cornerRadius: 2.5, style: .continuous).fill(preview).frame(width: 4, height: 34)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(model.l("colorPreview")).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
                     Text(model.journal.records(on: day).first?.text ?? model.l("welcome"))
-                        .font(.system(size: 13, weight: .medium))
-                        .lineLimit(2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .font(.system(size: 13, weight: .medium)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .padding(12)
             .background(
-                LinearGradient(colors: [preview.opacity(0.22), preview.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                LinearGradient(colors: [preview.opacity(0.20), preview.opacity(0.05)], startPoint: .topLeading, endPoint: .bottomTrailing),
                 in: RoundedRectangle(cornerRadius: Tokens.Radius.md, style: .continuous)
             )
             .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.md, style: .continuous).strokeBorder(.primary.opacity(0.08), lineWidth: 0.5))
@@ -98,9 +67,7 @@ struct DayColorPicker: View {
                                 .overlay(Circle().strokeBorder(.primary.opacity(0.12), lineWidth: 0.5))
                                 .overlay {
                                     if selected.rgb == rgb {
-                                        Image(systemName: "checkmark")
-                                            .font(.system(size: 11, weight: .bold))
-                                            .foregroundStyle(Color.black.opacity(0.75))
+                                        Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.black.opacity(0.75))
                                     }
                                 }
                                 .padding(3)
@@ -120,7 +87,7 @@ struct DayColorPicker: View {
                 HStack {
                     ColorPicker(model.l("customColor"), selection: custom, supportsOpacity: false).font(.system(size: 12))
                     Button(model.l("applyColor")) { if let rgb = pendingRGB { model.setColor(rgb, day: day) } }
-                        .buttonStyle(GlassButton(height: Tokens.Control.sm))
+                        .buttonStyle(SubtleButton(height: Tokens.Control.sm))
                         .disabled(pendingRGB == nil || pendingRGB == selected.rgb)
                 }
                 HStack(spacing: 8) {
@@ -145,7 +112,7 @@ struct DayColorPicker: View {
                 Button { model.randomizeColor(day) } label: {
                     Label(model.l("randomColor"), systemImage: "shuffle")
                 }
-                .buttonStyle(GlassButton(height: Tokens.Control.sm))
+                .buttonStyle(SubtleButton(height: Tokens.Control.sm))
                 Spacer()
                 Text(pendingRGB == nil ? model.l("colorHexInvalid") : model.l(hasPendingColor ? "colorPending" : "colorSaved"))
                     .font(.system(size: 10))
