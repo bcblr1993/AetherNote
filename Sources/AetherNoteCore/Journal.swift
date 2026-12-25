@@ -136,14 +136,29 @@ public struct Journal: Codable, Equatable, Sendable {
         entries[day.rawValue]![index].text = value
         entries[day.rawValue]![index].modifiedAt = max(now, entries[day.rawValue]![index].createdAt)
     }
-    public mutating func remove(_ id: UUID, on day: Day, now: Date, calendar: Calendar = .journal) throws {
+    @discardableResult public mutating func remove(_ id: UUID, on day: Day, now: Date, calendar: Calendar = .journal) throws -> (entry: Entry, index: Int) {
         guard canEdit(day, now: now, calendar: calendar) else { throw JournalError.futureDate }
         guard let index = entries[day.rawValue]?.firstIndex(where: { $0.id == id }) else { throw JournalError.missingEntry }
         observe(now, calendar: calendar)
-        entries[day.rawValue]!.remove(at: index)
+        let removed = entries[day.rawValue]!.remove(at: index)
         if entries[day.rawValue]?.isEmpty == true {
             entries.removeValue(forKey: day.rawValue)
         }
+        return (removed, index)
+    }
+    public mutating func insert(_ entry: Entry, at index: Int, on day: Day, now: Date, calendar: Calendar = .journal) throws {
+        guard canEdit(day, now: now, calendar: calendar) else { throw JournalError.futureDate }
+        let value = entry.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { throw JournalError.empty }
+        guard entry.text.count <= 4_000 else { throw JournalError.tooLong }
+        guard entry.createdAt.timeIntervalSince1970.isFinite, entry.modifiedAt >= entry.createdAt else { throw JournalError.invalidData }
+        let duplicate = entries.values.contains { list in list.contains { $0.id == entry.id } }
+        guard !duplicate else { throw JournalError.invalidData }
+        observe(now, calendar: calendar)
+        var list = entries[day.rawValue] ?? []
+        let target = min(max(0, index), list.count)
+        list.insert(entry, at: target)
+        entries[day.rawValue] = list
     }
     public func search(_ query: String) -> [SearchMatch] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)

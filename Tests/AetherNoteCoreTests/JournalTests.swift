@@ -177,3 +177,32 @@ private var utc: Calendar { var c = Calendar.journal; c.timeZone = TimeZone(seco
     #expect(j.search("   \n  ").isEmpty)
     #expect(j.search("nonexistent").isEmpty)
 }
+
+@Test func removeReturnsEntryAndInsertRestoresExactIdentityAndOrder() throws {
+    let t1 = date("2026-10-12T09:00:00Z")
+    let t2 = date("2026-10-12T10:00:00Z")
+    let t3 = date("2026-10-12T11:00:00Z")
+    let day = Day(t1, calendar: utc)
+    var j = Journal()
+    try j.append("first", on: day, now: t1, calendar: utc)
+    try j.append("second", on: day, now: t2, calendar: utc)
+    try j.append("third", on: day, now: t3, calendar: utc)
+
+    let target = j.records(on: day)[1]
+    let removed = try j.remove(target.id, on: day, now: t3, calendar: utc)
+    #expect(removed.entry == target)
+    #expect(removed.index == 1)
+    #expect(j.records(on: day).map(\.text) == ["first", "third"])
+
+    try j.insert(removed.entry, at: removed.index, on: day, now: t3, calendar: utc)
+    #expect(j.records(on: day).map(\.text) == ["first", "second", "third"])
+    #expect(j.records(on: day)[1] == target)
+
+    // Duplicate IDs and future dates are rejected.
+    #expect(throws: JournalError.invalidData) {
+        try j.insert(target, at: 0, on: day, now: t3, calendar: utc)
+    }
+    #expect(throws: JournalError.futureDate) {
+        try j.insert(Entry(text: "future", at: t3), at: 0, on: day.adding(days: 1, calendar: utc), now: t3, calendar: utc)
+    }
+}
