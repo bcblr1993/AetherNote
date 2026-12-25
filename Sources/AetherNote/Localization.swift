@@ -68,7 +68,7 @@ enum Copy {
         "unsavedUpdateEdit": ["请先保存或取消当前修改，再退出或安装更新。", "Save or cancel the current edit before quitting or installing the update.", "終了または更新する前に、編集中の変更を保存またはキャンセルしてください。"],
         "openData": ["打开数据文件夹", "Open data folder", "データフォルダを開く"],
         "backup": ["导出完整备份", "Export full backup", "全データをバックアップ"],
-        "shortcut": ["全局快捷键：⌃⌥N 记一行 · ⌃⌥L 展开/收起", "Global shortcuts: ⌃⌥N add a line · ⌃⌥L show/hide", "ショートカット：⌃⌥N 一行メモ · ⌃⌥L 表示切替"],
+        "shortcut": ["全局快捷键：⌃⌥N 随手记 · ⌃⌥L 晾衣绳 · ⌃⌥J 打开工作台", "Global shortcuts: ⌃⌥N quick capture · ⌃⌥L clothesline · ⌃⌥J journal", "ショートカット：⌃⌥N すばやく記録 · ⌃⌥L ひも · ⌃⌥J ワークスペース"],
         "quit": ["退出 AetherNote", "Quit AetherNote", "AetherNote を終了"],
         "error": ["未能完成操作", "Unable to complete the action", "操作を完了できません"], "ok": ["知道了", "OK", "OK"],
         "saveError": ["记录尚未保存，请检查磁盘空间或数据目录权限。", "Your changes were not saved. Check disk space and folder permissions.", "保存できませんでした。ディスク容量とフォルダの権限を確認してください。"],
@@ -117,7 +117,21 @@ enum Copy {
         "search": ["搜索所有记录…", "Search all notes…", "すべての記録を検索…"],
         "clearSearch": ["清除搜索", "Clear search", "検索をクリア"],
         "noSearchResults": ["没有找到匹配的记录", "No matching entries", "一致する記録がありません"],
-        "jumpToDate": ["跳转到日期", "Jump to date", "日付へ移動"]
+        "jumpToDate": ["跳转到日期", "Jump to date", "日付へ移動"],
+        "dayTab": ["单日记录", "Day", "日別"],
+        "weekTab": ["本周汇总", "Week", "週別"],
+        "searchResults": ["搜索结果", "Matches", "検索結果"],
+        "clotheslineShort": ["晾衣绳", "Clothesline", "ひも"],
+        "openWorkspace": ["打开工作台", "Journal", "ワークスペース"],
+        "openDay": ["打开这一天", "Open day", "この日を開く"],
+        "quickCaptureMenu": ["随手记一行…", "Quick capture…", "すばやく記録…"],
+        "quickCaptureHint": ["回车即记 · Shift + 回车换行 · Esc 关闭", "Return to save · Shift + Return new line · Esc close", "Return で保存 · Shift + Return で改行 · Esc で閉じる"],
+        "captured": ["已记下", "Captured", "記録しました"],
+        "viewAllEntries": ["查看全部记录", "View all entries", "すべての記録を見る"],
+        "entryDeleted": ["已删除这条记录", "Entry deleted", "記録を削除しました"],
+        "entryRestored": ["已撤销删除", "Entry restored", "削除を取り消しました"],
+        "exported": ["已导出 Markdown", "Exported Markdown", "Markdown を書き出しました"],
+        "backedUp": ["已导出备份", "Backup exported", "バックアップを書き出しました"]
     ]
     static func text(_ key: String, _ language: Language) -> String {
         guard let row = values[key] else { return key }

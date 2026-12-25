@@ -1,7 +1,7 @@
 /// Tracks the visibility to restore after the last focused window closes.
 /// A hidden or disabled clothesline must never appear just because an editor closes.
 struct ClotheslineFocus {
-    enum Window: Hashable { case editor, review, settings }
+    enum Window: Hashable { case editor, review, settings, capture }
     private(set) var windows: Set<Window> = []
     private(set) var restoreVisible = false
     var isActive: Bool { !windows.isEmpty }

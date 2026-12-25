@@ -30,10 +30,10 @@ private func renderPreview<V: View>(_ view: V, size: NSSize, appearance: NSAppea
     }
 }
 
-@Test @MainActor func modelMultilineSearchAndDateJumpFlows() throws {
+@Test @MainActor func modelMultilineSearchUndoAndDateJumpFlows() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: dir) }
-    let now = Calendar.journal.date(from: DateComponents(year: 2026, month: 11, day: 24, hour: 12))!
+    let now = Calendar.journal.date(from: DateComponents(year: 2026, month: 12, day: 25, hour: 12))!
     let model = try AppModel(directory: dir, clock: { now })
 
     #expect(model.append("first line\nsecond line", day: model.today, splitLines: false))
@@ -42,6 +42,16 @@ private func renderPreview<V: View>(_ view: V, size: NSSize, appearance: NSAppea
 
     #expect(model.append("alpha\nbeta", day: model.today, splitLines: true))
     #expect(model.journal.records(on: model.today).count == 3)
+
+    // Delete + instant Undo restores exact entry and order
+    let second = model.journal.records(on: model.today)[1]
+    model.remove(second, day: model.today, allowUndo: true)
+    #expect(model.journal.records(on: model.today).count == 2)
+    #expect(model.pendingUndo?.entry == second)
+    #expect(model.undoDelete())
+    #expect(model.journal.records(on: model.today).count == 3)
+    #expect(model.journal.records(on: model.today)[1] == second)
+    #expect(model.pendingUndo == nil)
 
     let past = model.today.adding(days: -14)
     #expect(model.append("older café memo", day: past, splitLines: false))
@@ -57,7 +67,7 @@ private func renderPreview<V: View>(_ view: V, size: NSSize, appearance: NSAppea
 @Test @MainActor func allViewsLayoutCleanlyAcrossLanguagesAndMaterials() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: dir) }
-    let now = Calendar.journal.date(from: DateComponents(year: 2026, month: 11, day: 24, hour: 12))!
+    let now = Calendar.journal.date(from: DateComponents(year: 2026, month: 12, day: 25, hour: 15, minute: 30))!
     let model = try AppModel(directory: dir, clock: { now })
     let updates = AppUpdates()
     let previewDir = ProcessInfo.processInfo.environment["AETHERNOTE_PREVIEW_DIR"]
@@ -67,45 +77,53 @@ private func renderPreview<V: View>(_ view: V, size: NSSize, appearance: NSAppea
 
     let monday = model.today.week().first!
     #expect(model.append("梳理这一周的计划\n散步二十分钟", day: monday, splitLines: true))
-    #expect(model.append("完成返回一周导航\n保留 Shift + 回车换行", day: model.today, splitLines: false))
-    model.setDraft("草稿第一行\n草稿第二行", day: model.today)
+    #expect(model.append("重构统一日记工作台与快捷记录", day: monday.adding(days: 1), splitLines: false))
+    #expect(model.append("整理原生 Liquid Glass 视觉层次\n补充单元测试", day: monday.adding(days: 2), splitLines: true))
+    #expect(model.append("读完两章设计指南", day: monday.adding(days: 3), splitLines: false))
+    #expect(model.append("完成 AetherNote 0.3.0 全面改版\n支持秒开随手记与撤销删除", day: model.today, splitLines: true))
+    model.setDraft("准备发布最新版本", day: model.today)
 
     for language in [Language.zh, .en, .ja] {
         model.preferences.language = language
-        for material in [MaterialStyle.glass, .paper] {
+        for material in [MaterialStyle.glass, .paper, .white] {
             model.preferences.material = material
             let tag = "\(language.rawValue)-\(material.rawValue)"
-            let linePath = (previewDir != nil && material == .glass) ? "\(previewDir!)/preview-line-\(tag).png" : nil
-            let editorPath = (previewDir != nil && material == .glass) ? "\(previewDir!)/preview-editor-\(tag).png" : nil
-            let reviewPath = (previewDir != nil && material == .glass) ? "\(previewDir!)/preview-review-\(tag).png" : nil
-            let settingsPath = (previewDir != nil && material == .glass) ? "\(previewDir!)/preview-settings-\(tag).png" : nil
+            let shouldSave = previewDir != nil && (material == .glass || (language == .zh && material == .paper))
+            let linePath = shouldSave ? "\(previewDir!)/preview-line-\(tag).png" : nil
+            let workspaceDayPath = shouldSave ? "\(previewDir!)/preview-workspace-day-\(tag).png" : nil
+            let workspaceWeekPath = shouldSave ? "\(previewDir!)/preview-workspace-week-\(tag).png" : nil
+            let capturePath = shouldSave ? "\(previewDir!)/preview-capture-\(tag).png" : nil
+            let settingsPath = shouldSave ? "\(previewDir!)/preview-settings-\(tag).png" : nil
 
             try renderPreview(
-                LineView(openDay: { _ in }, review: {}, settings: {}, hide: {}).environmentObject(model),
-                size: NSSize(width: 1120, height: 365),
+                LineView(openDay: { _ in }, quickCapture: {}, review: {}, settings: {}, hide: {}).environmentObject(model),
+                size: NSSize(width: 1120, height: 356),
                 outputPath: linePath
             )
+
+            model.workspaceMode = .day
             try renderPreview(
-                DayEditor(day: model.today).environmentObject(model),
-                size: NSSize(width: 500, height: 490)
+                WorkspaceView().environmentObject(model),
+                size: NSSize(width: 900, height: 640),
+                outputPath: workspaceDayPath
             )
+
+            model.workspaceMode = .week
             try renderPreview(
-                DayEditor(day: model.today).environmentObject(model),
-                size: NSSize(width: 540, height: 590),
-                outputPath: editorPath
+                WorkspaceView().environmentObject(model),
+                size: NSSize(width: 900, height: 640),
+                outputPath: workspaceWeekPath
             )
+
             try renderPreview(
-                ReviewView().environmentObject(model),
-                size: NSSize(width: 760, height: 720),
-                outputPath: reviewPath
+                QuickCaptureView().environmentObject(model),
+                size: NSSize(width: 540, height: 300),
+                outputPath: capturePath
             )
+
             try renderPreview(
                 SettingsView(updates: updates, previewReminder: {}).environmentObject(model),
-                size: NSSize(width: 550, height: 580)
-            )
-            try renderPreview(
-                SettingsView(updates: updates, previewReminder: {}).environmentObject(model),
-                size: NSSize(width: 600, height: 760),
+                size: NSSize(width: 700, height: 540),
                 outputPath: settingsPath
             )
         }
