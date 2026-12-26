@@ -206,3 +206,51 @@ private var utc: Calendar { var c = Calendar.journal; c.timeZone = TimeZone(seco
         try j.insert(Entry(text: "future", at: t3), at: 0, on: day.adding(days: 1, calendar: utc), now: t3, calendar: utc)
     }
 }
+
+@Test func tagsTasksMoodsStarsStatsAndMemoriesWorkAndStayV1Compatible() throws {
+    let d1 = date("2025-12-26T09:00:00Z")
+    let d2 = date("2026-12-25T10:00:00Z")
+    let d3 = date("2026-12-26T11:00:00Z")
+    let day1 = Day(d1, calendar: utc), day2 = Day(d2, calendar: utc), day3 = Day(d3, calendar: utc)
+
+    var j = Journal()
+    try j.append("去年今天的难忘瞬间 #生活 #回忆", on: day1, now: d1, splitLines: false, isStarred: true, calendar: utc)
+    try j.append("- [ ] 完成架构重构 #工作", on: day2, now: d2, splitLines: false, calendar: utc)
+    try j.append("- [x] 整理测试代码 #工作", on: day2, now: d2, splitLines: false, calendar: utc)
+    try j.append("发布 **AetherNote 1.0** #工作 #发布 颜色 #709DB9", on: day3, now: d3, splitLines: false, isStarred: true, calendar: utc)
+    try j.setMood(.great, on: day3, now: d3, calendar: utc)
+
+    // Tags ignore hex colors (#709DB9) and deduplicate
+    let todayEntry = j.records(on: day3)[0]
+    #expect(todayEntry.tags == ["工作", "发布"])
+    #expect(j.allTags().first?.tag == "工作" && j.allTags().first?.count == 3)
+
+    // Task prefix parsing + toggling
+    let openTask = j.records(on: day2)[0]
+    let doneTask = j.records(on: day2)[1]
+    #expect(openTask.task && !openTask.completed && openTask.text == "完成架构重构 #工作")
+    #expect(doneTask.task && doneTask.completed)
+    try j.toggleTaskCompleted(openTask.id, on: day2, now: d3, calendar: utc)
+    #expect(j.records(on: day2)[0].completed)
+
+    // Star toggle + mood + timeline filters
+    #expect(j.timeline(starredOnly: true).count == 2)
+    #expect(j.timeline(mood: .great).map(\.day) == [day3])
+    #expect(j.timeline(tag: "回忆").map(\.day) == [day1])
+
+    // Streaks & stats & On This Day memories
+    let stats = j.stats(asOf: day3, calendar: utc)
+    #expect(stats.currentStreak == 2)
+    #expect(stats.longestStreak == 2)
+    #expect(stats.totalEntries == 4)
+    #expect(stats.starredCount == 2)
+    #expect(stats.completedTasks == 2 && stats.openTasks == 0)
+
+    let memories = j.memories(for: day3, calendar: utc)
+    #expect(memories.count == 1 && memories[0].day == day1 && memories[0].kind == .yearAgo && memories[0].yearsAgo == 1)
+
+    // Round-trip JSON validation
+    let decoded = try JSONDecoder().decode(Journal.self, from: JSONEncoder().encode(j))
+    try decoded.validate(calendar: utc)
+    #expect(decoded == j)
+}
