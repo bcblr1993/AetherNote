@@ -153,7 +153,21 @@ enum Copy {
         "openDay": ["打开这一天", "Open day", "この日を開く"],
         "quickCaptureMenu": ["快速记一行…", "Quick capture…", "すばやく記録…"],
         "entryDeleted": ["已删除这条记录", "Entry deleted", "記録を削除しました"],
-        "entryRestored": ["已撤销删除", "Entry restored", "削除を取り消しました"]
+        "entryRestored": ["已撤销删除", "Entry restored", "削除を取り消しました"],
+        "calendarSection": ["日历与回顾", "Calendar & Insights", "カレンダーと振り返り"],
+        "currentStreak": ["当前连续", "Current streak", "現在の連続"],
+        "longestStreak": ["最长连续", "Best streak", "最長連続"],
+        "totalEntries": ["累计记录", "Total entries", "累計記録"],
+        "activeDays": ["记录天数", "Active days", "記録した日"],
+        "yearHeatmap": ["年度记录热力图", "Yearly activity", "年間の記録ヒートマップ"],
+        "lessLabel": ["少", "Less", "少"],
+        "moreLabel": ["多", "More", "多"],
+        "moodBreakdown": ["心情分布", "Mood distribution", "気分の分布"],
+        "memoriesTitle": ["历史上的今天与回忆", "On this day & memories", "過去の振り返り"],
+        "yearsAgoUnit": ["年前", "yr ago", "年前"],
+        "monthAgoLabel": ["一个月前", "1 month ago", "1か月前"],
+        "weekAgoLabel": ["一周前", "1 week ago", "1週間前"],
+        "exportMonth": ["导出本月", "Export month", "今月を書き出す"]
     ]
 
     static func text(_ key: String, _ language: Language) -> String {

@@ -389,6 +389,12 @@ final class AppModel: ObservableObject {
         exportDays([day], title: day.rawValue, defaultFilename: "AetherNote-\(day.rawValue).md")
     }
 
+    func exportMonth(_ day: Day) {
+        let days = day.monthDays()
+        let prefix = String(day.rawValue.prefix(7))
+        exportDays(days, title: monthYearLabel(day), defaultFilename: "AetherNote-\(prefix).md")
+    }
+
     func exportAllMarkdown() {
         let allDays = journal.entries.keys.sorted().map { Day(rawValue: $0) }
         exportDays(allDays, title: "AetherNote", defaultFilename: "AetherNote-journal-\(today.rawValue).md")

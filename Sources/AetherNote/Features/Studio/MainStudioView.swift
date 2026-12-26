@@ -117,6 +117,15 @@ struct MainStudioView: View {
                         }
 
                         navRow(
+                            title: model.l("calendarSection"),
+                            symbol: "calendar",
+                            badge: nil,
+                            selected: model.searchQuery.isEmpty && model.section == .calendar
+                        ) {
+                            navigate { model.section = .calendar }
+                        }
+
+                        navRow(
                             title: model.l("tasksSection"),
                             symbol: "checklist",
                             badge: stats.openTasks > 0 ? "\(stats.openTasks)" : nil,
@@ -255,6 +264,10 @@ struct MainStudioView: View {
                     onOpenDay: { d in navigate { model.openDay(d) } },
                     onSelectTag: { t in navigate { model.section = .tag(t) } }
                 )
+            case .calendar:
+                CalendarInsightsView { d in
+                    navigate { model.openDay(d) }
+                }
             case .tasks:
                 TasksBoardView(
                     editing: $editing,
@@ -324,8 +337,9 @@ struct MainStudioView: View {
             Button("") { if model.activeDay < model.today { navigate { model.openDay(model.activeDay.adding(days: 1)) } } }.keyboardShortcut("]", modifiers: .command)
             Button("") { navigate { model.openToday() } }.keyboardShortcut("1", modifiers: .command)
             Button("") { navigate { model.section = .timeline } }.keyboardShortcut("2", modifiers: .command)
-            Button("") { navigate { model.section = .tasks } }.keyboardShortcut("3", modifiers: .command)
-            Button("") { navigate { model.section = .starred } }.keyboardShortcut("4", modifiers: .command)
+            Button("") { navigate { model.section = .calendar } }.keyboardShortcut("3", modifiers: .command)
+            Button("") { navigate { model.section = .tasks } }.keyboardShortcut("4", modifiers: .command)
+            Button("") { navigate { model.section = .starred } }.keyboardShortcut("5", modifiers: .command)
         }
         .hidden()
     }

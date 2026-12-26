@@ -14,6 +14,7 @@ enum AppearanceMode: String, Codable, CaseIterable, Identifiable, Sendable {
 enum AppSection: Hashable, Sendable {
     case day
     case timeline
+    case calendar
     case tasks
     case starred
     case tag(String)

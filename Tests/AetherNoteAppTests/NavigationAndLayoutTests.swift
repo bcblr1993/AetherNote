@@ -102,8 +102,14 @@ private func renderPreview<V: View>(
         try FileManager.default.createDirectory(atPath: previewDir, withIntermediateDirectories: true)
     }
 
+    let d0 = model.today.adding(days: -7)
+    let dYear = model.today.adding(months: -12)
     let d1 = model.today.adding(days: -2)
     let d2 = model.today.adding(days: -1)
+    model.setMood(.reflective, day: dYear)
+    #expect(model.append("去年今天写下的年度回顾，现在翻看依然很有触动 #回忆", day: dYear, isStarred: true))
+    model.setMood(.calm, day: d0)
+    #expect(model.append("上周整理了一周计划 #工作", day: d0))
     model.setMood(.calm, day: d1)
     #expect(model.append("梳理年底计划，整理个人效率工作流 #思考", day: d1, isStarred: true))
     #expect(model.append("- [x] 跑完 5 公里 #生活", day: d1))
@@ -143,6 +149,14 @@ private func renderPreview<V: View>(
                 size: NSSize(width: 960, height: 660),
                 appearance: nsApp,
                 outputPath: (save && language == .zh && label == "light") ? "\(previewDir!)/v100-timeline-\(tag).png" : nil
+            )
+
+            model.section = .calendar
+            try renderPreview(
+                MainStudioView().environmentObject(model),
+                size: NSSize(width: 960, height: 760),
+                appearance: nsApp,
+                outputPath: (save && language == .zh && (label == "light" || label == "dark")) ? "\(previewDir!)/v110-calendar-\(tag).png" : nil
             )
 
             model.section = .tasks
