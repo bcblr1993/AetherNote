@@ -127,6 +127,37 @@ struct EntryRowView: View {
                     }
                 }
 
+                if !entry.mediaFiles.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(entry.mediaFiles, id: \.self) { file in
+                                Button { model.openLightbox(filename: file, day: day) } label: {
+                                    Group {
+                                        if let img = model.attachments.image(for: file) {
+                                            Image(nsImage: img)
+                                                .resizable()
+                                                .aspectRatio(contentMode: .fill)
+                                        } else {
+                                            palette.surface
+                                                .overlay(Image(systemName: "photo").foregroundStyle(palette.tertiaryInk))
+                                        }
+                                    }
+                                    .frame(width: compact ? 64 : 84, height: compact ? 64 : 84)
+                                    .clipped()
+                                    .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous)
+                                            .strokeBorder(palette.hairline, lineWidth: 0.5)
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                                .help(model.l("previewPhoto"))
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+
                 if !entry.tags.isEmpty || compact || showDatePrefix {
                     HStack(spacing: 6) {
                         if showDatePrefix, let onOpenDay {

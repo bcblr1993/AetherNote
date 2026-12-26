@@ -44,6 +44,16 @@ struct MainStudioView: View {
             feedbackBanner
                 .padding(.bottom, 18)
                 .allowsHitTesting(model.pendingUndo != nil)
+
+            if let lightbox = model.lightboxPhoto {
+                PhotoLightboxView(
+                    filename: lightbox.filename,
+                    day: lightbox.day,
+                    onClose: { model.lightboxPhoto = nil },
+                    onOpenDay: { d in navigate { model.openDay(d) } }
+                )
+                .transition(.opacity)
+            }
         }
         .foregroundStyle(palette.primaryInk)
         .environment(\.colorScheme, effectiveScheme)
@@ -141,6 +151,15 @@ struct MainStudioView: View {
                             selected: model.searchQuery.isEmpty && model.section == .starred
                         ) {
                             navigate { model.section = .starred }
+                        }
+
+                        navRow(
+                            title: model.l("photosSection"),
+                            symbol: "photo.on.rectangle.angled",
+                            badge: stats.photoCount > 0 ? "\(stats.photoCount)" : nil,
+                            selected: model.searchQuery.isEmpty && model.section == .photos
+                        ) {
+                            navigate { model.section = .photos }
                         }
                     }
                     .padding(.horizontal, 10)
@@ -284,6 +303,11 @@ struct MainStudioView: View {
                     onOpenDay: { d in navigate { model.openDay(d) } },
                     onSelectTag: { t in navigate { model.section = .tag(t) } }
                 )
+            case .photos:
+                PhotosGalleryView(
+                    onOpenDay: { d in navigate { model.openDay(d) } },
+                    onPreviewPhoto: { file, d in model.openLightbox(filename: file, day: d) }
+                )
             case .tag(let tagName):
                 TimelineFeedView(
                     title: "#\(tagName)",
@@ -340,6 +364,7 @@ struct MainStudioView: View {
             Button("") { navigate { model.section = .calendar } }.keyboardShortcut("3", modifiers: .command)
             Button("") { navigate { model.section = .tasks } }.keyboardShortcut("4", modifiers: .command)
             Button("") { navigate { model.section = .starred } }.keyboardShortcut("5", modifiers: .command)
+            Button("") { navigate { model.section = .photos } }.keyboardShortcut("6", modifiers: .command)
         }
         .hidden()
     }

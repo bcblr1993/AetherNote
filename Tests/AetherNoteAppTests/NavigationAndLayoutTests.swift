@@ -21,6 +21,7 @@ private final class MockDialogService: SystemDialogServing {
         catch { return .failure(error) }
     }
     func chooseJSONFile() -> URL? { chosenJSONURL }
+    func chooseImageFiles() -> [URL] { [] }
     func confirmRestore(nonEmptyDays: Int, entryCountText: String, title: String, warning: String, confirmTitle: String, cancelTitle: String) -> Bool {
         confirmResult
     }
@@ -83,6 +84,18 @@ private func renderPreview<V: View>(
     #expect(model.undoDelete())
     #expect(model.journal.records(on: model.today).count == 2)
 
+    // Local image attachment round-trip + photo-only entry + photosOnly filter
+    let sampleImg = NSImage(size: NSSize(width: 120, height: 80), flipped: false) { rect in
+        NSColor(calibratedRed: 0.22, green: 0.51, blue: 0.98, alpha: 1).setFill()
+        rect.fill()
+        return true
+    }
+    let savedFile = try #require(model.importImage(sampleImg))
+    #expect(model.attachments.image(for: savedFile) != nil)
+    #expect(model.append("附带一张本地截图 #设计", day: model.today, attachments: [savedFile]))
+    #expect(model.stats.photoCount == 1)
+    #expect(model.journal.timeline(photosOnly: true).count == 1)
+
     // Export Markdown via injected dialog
     let exportURL = dir.appendingPathComponent("day.md")
     mockDialogs.saveURL = exportURL
@@ -117,7 +130,16 @@ private func renderPreview<V: View>(
     #expect(model.append("和朋友喝了手冲咖啡，讨论新产品设计 #生活", day: d2))
     #expect(model.append("- [x] 完成核心架构拆解 #工作", day: d2))
     model.setMood(.great, day: model.today)
-    #expect(model.append("正式发布 **AetherNote 1.0**：全新原生 Mac 日记本 #工作 #里程碑", day: model.today, isStarred: true))
+    let samplePhoto = NSImage(size: NSSize(width: 320, height: 220), flipped: false) { rect in
+        let grad = NSGradient(colors: [
+            NSColor(calibratedRed: 0.16, green: 0.45, blue: 0.88, alpha: 1),
+            NSColor(calibratedRed: 0.34, green: 0.76, blue: 0.82, alpha: 1)
+        ])!
+        grad.draw(in: rect, angle: 45)
+        return true
+    }
+    let samplePhotoFile = model.importImage(samplePhoto)
+    #expect(model.append("正式发布 **AetherNote 1.2**：全新原生 Mac 日记本，支持本地照片与截图粘贴 #工作 #里程碑", day: model.today, isStarred: true, attachments: samplePhotoFile.map { [$0] } ?? []))
     #expect(model.append("支持 `#标签`、每日心情、星标高亮与 Markdown 行内排版 #工作", day: model.today))
     #expect(model.append("- [x] 完成 Apple 公证与自动化测试 #工作", day: model.today))
     #expect(model.append("- [ ] 晚上整理本周收获并提前准备 v1.1 日历热力图 #生活", day: model.today))
@@ -156,7 +178,15 @@ private func renderPreview<V: View>(
                 MainStudioView().environmentObject(model),
                 size: NSSize(width: 960, height: 760),
                 appearance: nsApp,
-                outputPath: (save && language == .zh && (label == "light" || label == "dark")) ? "\(previewDir!)/v110-calendar-\(tag).png" : nil
+                outputPath: (save && language == .zh && (label == "light" || label == "dark")) ? "\(previewDir!)/v120-calendar-\(tag).png" : nil
+            )
+
+            model.section = .photos
+            try renderPreview(
+                MainStudioView().environmentObject(model),
+                size: NSSize(width: 960, height: 660),
+                appearance: nsApp,
+                outputPath: (save && language == .zh && label == "light") ? "\(previewDir!)/v120-photos-\(tag).png" : nil
             )
 
             model.section = .tasks

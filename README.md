@@ -2,24 +2,35 @@
 
 **把每一天值得留下的事，轻轻松松记下来。**
 
-A native macOS daily journal. Clean Apple-native minimalism, instant `#tags`, interactive checklists, daily moods, starred highlights, inline Markdown, full-text search, and a `⌃⌥N` menu bar quick capture.
+A modern, Apple-native macOS daily journal. Effortless daily capture with `#tags`, interactive checklists, daily moods, starred highlights, inline Markdown, full monthly calendar & 52-week activity heatmap, "On This Day" memories, offline local photo & screenshot attachments, and a `⌃⌥N` menu bar quick capture.
 
 [下载 / Download](https://github.com/bcblr1993/AetherNote/releases/latest) · [测试与发布](docs/verification.md)
 
-![AetherNote 1.0 原生浅色界面](docs/images/editor.png)
+![AetherNote 1.2 原生浅色界面](docs/images/editor.png)
 
-## v1.0.0：彻底重生——全新原生 Mac 日记本
+<details><summary>更多 v1.2.0 界面截图（日历与年度热力图 · 时间流 · 照片墙 · 待办清单 · 菜单栏速记 · 设置）</summary>
 
-- **标准 Dock 原生 Mac 应用 + 菜单栏极速记一行（`⌃⌥N`）**：彻底告别旧版悬浮晾衣绳，回归清晰实用、长期耐用的原生双栏日记工作台，同时保留顶部菜单栏一键速记浮窗。
-- **丰富的日常记录能力**：
-  - **自动 `#标签` 归类**：输入 `#工作` `#生活` 自动提取为彩色标签并在侧栏聚合筛选。
-  - **待办勾选清单**：输入 `- [ ] ` 或按 `⌘⇧T` 切换待办，侧栏「待办清单」集中查看并直接勾选同步。
-  - **每日心情与星标精选**：五档轻盈心情标记 + 单条星标高亮，时间流按心情/标签/星标一键过滤。
-  - **行内 Markdown 排版**：支持 `**加粗**`、`*斜体*`、`` `代码` `` 与链接渲染，双击原位编辑，删除支持 `⌘Z` 无感撤销。
-- **现代苹果极简视觉与全三语支持**：支持浅色 / 深色 / 跟随系统、原生 Liquid Glass / 极简纯白 / 暖色纸张，中 / 英 / 日三语实时切换，100% 兼容历史 `v0.1.0–v0.4.0` 本地日记数据。
+<p><img src="docs/images/calendar.png" width="760" alt="日历与 52 周年度热力图" /></p>
+<p><img src="docs/images/review.png" width="760" alt="时间流与心情筛选" /></p>
+<p><img src="docs/images/photos.png" width="760" alt="离线照片墙" /></p>
+<p><img src="docs/images/clothesline.png" width="760" alt="待办清单视图" /></p>
+<p><img src="docs/images/capture.png" width="380" alt="⌃⌥N 菜单栏速记浮窗" /></p>
+<p><img src="docs/images/settings.png" width="600" alt="原生侧边栏设置" /></p>
+
+</details>
+
+## 版本演进（v1.0.0 → v1.2.0）
+
+- **v1.2.0 — 离线图片、截图粘贴与高清灯箱**：
+  - 在任意日期页按 `⌘V` 直接粘贴剪贴板截图、拖入本地图片或点击图片按钮，离线压缩保存至本地 `media/` 目录（零云端上传）。
+  - 单条记录内嵌圆角缩略图，点击弹出全屏高清灯箱（支持复制图片与在访达中定位）；侧栏新增「照片墙（`⌘6`）」集中浏览全部视觉回忆。
+- **v1.1.0 — 月历全景、52 周年度热力图与回忆**：
+  - 全新「日历与回顾（`⌘3`）」视图：月历全景格、GitHub 风格 52 周热力图、连续记录天数统计、心情分布占比条、「历史上的今天」回忆与一键导出整月 Markdown。
+- **v1.0.0 — 彻底重生：原生 Dock 日记本**：
+  - 告别旧版悬浮晾衣绳，重构为苹果原生极简双栏日记工作台 + 顶部菜单栏 `⌃⌥N` 极速记录浮窗；支持 `#标签` 自动聚合、`- [ ]` 交互式待办勾选、每日五档心情、星标精选、Markdown 行内排版、双击原位编辑与 `⌘Z` 撤销删除。
 
 ## 数据与隐私
 
-完全离线本地存储于 `~/Library/Application Support/AetherNote/`，零账号、零云端上传、零统计；仅手动「检查更新…」时通过 Sparkle 访问更新清单与 GitHub 发布包。
+完全离线本地存储于 `~/Library/Application Support/AetherNote/`（正文 `journal.json` 与本地图片 `media/` 均使用 700/600 私有权限），零账号、零云端上传、零统计；100% 兼容 `v0.1.0` 起全部历史日记数据。
 
 MIT License · AetherNative

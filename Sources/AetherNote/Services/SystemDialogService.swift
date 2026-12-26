@@ -9,6 +9,7 @@ protocol SystemDialogServing {
     func openDirectory(_ url: URL)
     func saveFile(defaultName: String, contentType: UTType, write: (URL) throws -> Void) -> Result<Bool, Error>
     func chooseJSONFile() -> URL?
+    func chooseImageFiles() -> [URL]
     func confirmRestore(nonEmptyDays: Int, entryCountText: String, title: String, warning: String, confirmTitle: String, cancelTitle: String) -> Bool
 }
 
@@ -43,6 +44,15 @@ struct SystemDialogService: SystemDialogServing {
         panel.canChooseDirectories = false
         guard panel.runModal() == .OK else { return nil }
         return panel.url
+    }
+
+    func chooseImageFiles() -> [URL] {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image, .png, .jpeg, .heic, .webP]
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        guard panel.runModal() == .OK else { return [] }
+        return panel.urls
     }
 
     func confirmRestore(

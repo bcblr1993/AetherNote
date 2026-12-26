@@ -7,6 +7,7 @@ import AetherNoteCore
 final class AppModel: ObservableObject {
     let disk: JournalDisk
     let store: PrivateJSONStore
+    let attachments: AttachmentStore
     let dialogs: any SystemDialogServing
     let clock: () -> Date
 
@@ -31,6 +32,7 @@ final class AppModel: ObservableObject {
     }
     @Published var toast: String?
     @Published var pendingUndo: DeletedEntryUndo?
+    @Published var lightboxPhoto: (filename: String, day: Day)?
     @Published var reminderPending = false
     @Published var drafts: [String: String] = [:]
 
@@ -59,6 +61,7 @@ final class AppModel: ObservableObject {
     ) throws {
         self.disk = JournalDisk(directory: directory)
         self.store = PrivateJSONStore(directory: directory)
+        self.attachments = AttachmentStore(dataDirectory: directory)
         self.dialogs = dialogs ?? SystemDialogService()
         self.clock = clock
         let initial = clock()
@@ -277,6 +280,30 @@ final class AppModel: ObservableObject {
                 if !Task.isCancelled { pendingUndo = nil }
             }
         }
+    }
+
+    func importImage(_ image: NSImage) -> String? {
+        do {
+            return try attachments.save(image: image)
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    func importImageFiles(_ urls: [URL]) -> [String] {
+        urls.compactMap { url in
+            do { return try attachments.save(fileURL: url) }
+            catch { errorMessage = error.localizedDescription; return nil }
+        }
+    }
+
+    func pickImages() -> [String] {
+        importImageFiles(dialogs.chooseImageFiles())
+    }
+
+    func openLightbox(filename: String, day: Day) {
+        lightboxPhoto = (filename, day)
     }
 
     @discardableResult

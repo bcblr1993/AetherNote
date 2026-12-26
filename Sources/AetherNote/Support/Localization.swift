@@ -167,7 +167,15 @@ enum Copy {
         "yearsAgoUnit": ["年前", "yr ago", "年前"],
         "monthAgoLabel": ["一个月前", "1 month ago", "1か月前"],
         "weekAgoLabel": ["一周前", "1 week ago", "1週間前"],
-        "exportMonth": ["导出本月", "Export month", "今月を書き出す"]
+        "exportMonth": ["导出本月", "Export month", "今月を書き出す"],
+        "photosSection": ["照片墙", "Photos", "写真"],
+        "photosUnit": ["张本地图片", "local photos", "枚のローカル写真"],
+        "addPhoto": ["添加照片或截图（支持 ⌘V 粘贴与拖入）", "Attach photo or screenshot (⌘V paste or drag & drop)", "写真やスクショを追加（⌘V 貼付・ドラッグ対応）"],
+        "previewPhoto": ["点击查看大图", "Click to view full size", "クリックして拡大表示"],
+        "noPhotosYet": ["还没有添加图片记录", "No photos yet", "写真はまだありません"],
+        "photosHint": ["在任意日期页按 ⌘V 粘贴截图、拖入照片或点击图片按钮即可离线保存。", "Paste screenshots with ⌘V, drag & drop photos, or click the photo button on any day.", "任意の日に ⌘V でスクショを貼り付けるか、写真をドラッグしてオフライン保存できます。"],
+        "copyImage": ["复制图片", "Copy image", "画像をコピー"],
+        "revealFinder": ["在访达中显示", "Reveal in Finder", "Finder で表示"]
     ]
 
     static func text(_ key: String, _ language: Language) -> String {

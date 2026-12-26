@@ -17,6 +17,7 @@ enum AppSection: Hashable, Sendable {
     case calendar
     case tasks
     case starred
+    case photos
     case tag(String)
 }
 

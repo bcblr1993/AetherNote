@@ -7,6 +7,7 @@ final class LineTextView: NSTextView {
     var mode: InputMode = .compose
     var submit: (() -> Void)?
     var cancel: (() -> Void)?
+    var onPasteImage: ((NSImage) -> Void)?
     private var focusObserver: NSObjectProtocol?
     private var needsInitialFocus = true
     var lastFocusToken: Int = -1
@@ -39,6 +40,17 @@ final class LineTextView: NSTextView {
 
     deinit { if let focusObserver { NotificationCenter.default.removeObserver(focusObserver) } }
 
+    override func paste(_ sender: Any?) {
+        if let onPasteImage,
+           let images = NSPasteboard.general.readObjects(forClasses: [NSImage.self], options: nil) as? [NSImage],
+           let first = images.first,
+           NSPasteboard.general.string(forType: .string) == nil {
+            onPasteImage(first)
+            return
+        }
+        super.paste(sender)
+    }
+
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 53 && !hasMarkedText() {
             cancel?()
@@ -68,6 +80,7 @@ struct LineInput: NSViewRepresentable {
     var focusToken: Int = 0
     var submit: () -> Void
     var cancel: (() -> Void)? = nil
+    var onPasteImage: ((NSImage) -> Void)? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -93,6 +106,7 @@ struct LineInput: NSViewRepresentable {
         view.mode = mode
         view.submit = submit
         view.cancel = cancel
+        view.onPasteImage = onPasteImage
         view.lastFocusToken = focusToken
         view.setAccessibilityLabel(label)
         view.setAccessibilityIdentifier(mode == .compose ? "entry-input" : "entry-edit-input")
@@ -106,6 +120,7 @@ struct LineInput: NSViewRepresentable {
         view.mode = mode
         view.submit = submit
         view.cancel = cancel
+        view.onPasteImage = onPasteImage
         view.font = .systemFont(ofSize: fontSize)
         view.textContainerInset = inset
         view.setAccessibilityLabel(label)

@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import AetherNoteCore
 
 /// Clean editorial single-day writing canvas: Mood selector, direct Markdown/Task/#tag entries, and borderless inline composer.
@@ -12,6 +13,8 @@ struct DayJournalView: View {
     var onCancelWindow: () -> Void = {}
 
     @State private var composeAsTask = false
+    @State private var pendingAttachments: [String] = []
+    @State private var isDropTargeted = false
     @State private var showColorPopover = false
 
     @Environment(\.colorScheme) private var scheme
@@ -88,6 +91,18 @@ struct DayJournalView: View {
             .onChange(of: records.count) { _, _ in
                 withAnimation(model.reduceMotion ? nil : .easeOut(duration: 0.18)) {
                     proxy.scrollTo("composer", anchor: .bottom)
+                }
+            }
+            .onDrop(of: [.fileURL, .image], isTargeted: $isDropTargeted) { providers in
+                handleDrop(providers)
+            }
+            .overlay {
+                if isDropTargeted && model.canEdit(day) {
+                    RoundedRectangle(cornerRadius: Tokens.Radius.lg, style: .continuous)
+                        .strokeBorder(palette.accent, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                        .background(palette.accent.opacity(0.06), in: RoundedRectangle(cornerRadius: Tokens.Radius.lg, style: .continuous))
+                        .padding(12)
+                        .allowsHitTesting(false)
                 }
             }
         }
@@ -241,13 +256,58 @@ struct DayJournalView: View {
                         inset: NSSize(width: 0, height: 4),
                         focusToken: model.focusToken,
                         submit: submitDraft,
-                        cancel: onCancelWindow
+                        cancel: onCancelWindow,
+                        onPasteImage: { img in
+                            if let filename = model.importImage(img) {
+                                pendingAttachments.append(filename)
+                            }
+                        }
                     )
                     .frame(height: dynamicHeight)
+
+                    if !compact {
+                        HStack {
+                            Spacer()
+                            GhostIconButton(symbol: "photo.badge.plus", title: model.l("addPhoto"), size: 24) {
+                                pendingAttachments.append(contentsOf: model.pickImages())
+                            }
+                        }
+                        .padding(.top, 2)
+                    }
                 }
             }
 
-            if !trimmed.isEmpty {
+            // Pending local photo thumbnails tray
+            if !pendingAttachments.isEmpty {
+                HStack(spacing: 8) {
+                    if !compact { Spacer().frame(width: 66) }
+                    ForEach(pendingAttachments, id: \.self) { file in
+                        ZStack(alignment: .topTrailing) {
+                            if let img = model.attachments.image(for: file) {
+                                Image(nsImage: img)
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fill)
+                                    .frame(width: 60, height: 60)
+                                    .clipped()
+                                    .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
+                            }
+                            Button {
+                                pendingAttachments.removeAll { $0 == file }
+                                model.attachments.remove(filename: file)
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.system(size: 14))
+                                    .foregroundStyle(Color.white, Color.black.opacity(0.65))
+                            }
+                            .buttonStyle(.plain)
+                            .offset(x: 4, y: -4)
+                        }
+                    }
+                    Spacer()
+                }
+            }
+
+            if !trimmed.isEmpty || !pendingAttachments.isEmpty {
                 HStack(spacing: 8) {
                     if !compact { Spacer().frame(width: 66) }
                     Text(model.l("composerTip"))
@@ -257,7 +317,7 @@ struct DayJournalView: View {
                         StatusPill(text: "\(draft.wrappedValue.count) / 4000", accent: draft.wrappedValue.count > 4_000)
                     }
                     Spacer(minLength: 4)
-                    if nonEmptyLines > 1 {
+                    if nonEmptyLines > 1 && pendingAttachments.isEmpty {
                         Button {
                             if model.append(draft.wrappedValue, day: day, splitLines: true, isTask: composeAsTask) {
                                 composeAsTask = false
@@ -275,13 +335,32 @@ struct DayJournalView: View {
                 .transition(.opacity)
             }
         }
-        .animation(model.reduceMotion ? nil : Tokens.Motion.hover, value: trimmed.isEmpty)
+        .animation(model.reduceMotion ? nil : Tokens.Motion.hover, value: trimmed.isEmpty && pendingAttachments.isEmpty)
     }
 
     private func submitDraft() {
-        if model.append(draft.wrappedValue, day: day, splitLines: false, isTask: composeAsTask) {
+        if model.append(draft.wrappedValue, day: day, splitLines: false, isTask: composeAsTask, attachments: pendingAttachments) {
             composeAsTask = false
+            pendingAttachments = []
         }
+    }
+
+    private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
+        guard model.canEdit(day) else { return false }
+        var handled = false
+        for provider in providers {
+            if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+                handled = true
+                provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                    guard let data = item as? Data, let url = URL(dataRepresentation: data, relativeTo: nil) else { return }
+                    Task { @MainActor in
+                        let saved = model.importImageFiles([url])
+                        pendingAttachments.append(contentsOf: saved)
+                    }
+                }
+            }
+        }
+        return handled
     }
 
     private var legacyDraftNotice: some View {
