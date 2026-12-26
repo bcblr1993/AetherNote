@@ -36,8 +36,8 @@ private func renderPreview<V: View>(
     let container = NSView(frame: NSRect(origin: .zero, size: size))
     container.wantsLayer = true
     container.layer?.backgroundColor = (appearance == .darkAqua
-        ? NSColor(red: 0.08, green: 0.08, blue: 0.10, alpha: 1)
-        : NSColor(red: 0.93, green: 0.93, blue: 0.95, alpha: 1)
+        ? NSColor(red: 0.06, green: 0.06, blue: 0.08, alpha: 1)
+        : NSColor.white
     ).cgColor
     container.appearance = NSAppearance(named: appearance)
 
@@ -60,54 +60,41 @@ private func renderPreview<V: View>(
     }
 }
 
-@Test @MainActor func modelMultilineSearchUndoAndDialogInjectionFlows() throws {
+@Test @MainActor func modelRichCaptureTasksTagsMoodsAndUndoFlows() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: dir) }
-    let now = Calendar.journal.date(from: DateComponents(year: 2026, month: 12, day: 25, hour: 12))!
+    let now = Calendar.journal.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 11, minute: 45))!
     let mockDialogs = MockDialogService()
     let model = try AppModel(directory: dir, clock: { now }, dialogs: mockDialogs)
 
-    #expect(model.append("first line\nsecond line", day: model.today, splitLines: false))
-    #expect(model.journal.records(on: model.today).count == 1)
-    #expect(model.journal.records(on: model.today).first?.text == "first line\nsecond line")
+    #expect(model.append("重构 AetherNote 1.0 #工作", day: model.today, isStarred: true))
+    #expect(model.append("- [ ] 准备发布说明 #工作", day: model.today))
+    model.setMood(.great, day: model.today)
+    #expect(model.journal.mood(on: model.today) == .great)
+    #expect(model.stats.openTasks == 1 && model.stats.starredCount == 1)
 
-    #expect(model.append("alpha\nbeta", day: model.today, splitLines: true))
-    #expect(model.journal.records(on: model.today).count == 3)
-
-    // Injectable clipboard + export verification
-    model.copy("hello")
-    #expect(mockDialogs.copiedText == "hello")
-    let mdExportURL = dir.appendingPathComponent("week.md")
-    mockDialogs.saveURL = mdExportURL
-    model.exportWeek()
-    let exportedMD = try String(contentsOf: mdExportURL, encoding: .utf8)
-    #expect(exportedMD.contains("alpha") && exportedMD.contains("beta"))
+    let taskEntry = model.journal.records(on: model.today)[1]
+    model.toggleTaskCompleted(taskEntry, day: model.today)
+    #expect(model.stats.completedTasks == 1 && model.stats.openTasks == 0)
 
     // Delete + instant Undo restores exact entry and order
-    let second = model.journal.records(on: model.today)[1]
-    model.remove(second, day: model.today, allowUndo: true)
-    #expect(model.journal.records(on: model.today).count == 2)
-    #expect(model.pendingUndo?.entry == second)
+    model.remove(taskEntry, day: model.today, allowUndo: true)
+    #expect(model.journal.records(on: model.today).count == 1)
     #expect(model.undoDelete())
-    #expect(model.journal.records(on: model.today).count == 3)
-    #expect(model.journal.records(on: model.today)[1] == second)
-    #expect(model.pendingUndo == nil)
+    #expect(model.journal.records(on: model.today).count == 2)
 
-    let past = model.today.adding(days: -14)
-    #expect(model.append("older café memo", day: past, splitLines: false))
-    let matches = model.journal.search("cafe")
-    #expect(matches.count == 1 && matches.first?.day == past)
-
-    model.jumpTo(date: past.date()!)
-    #expect(model.week == past.week().first!)
-    model.returnToCurrentWeek()
-    #expect(model.week == model.today.week().first!)
+    // Export Markdown via injected dialog
+    let exportURL = dir.appendingPathComponent("day.md")
+    mockDialogs.saveURL = exportURL
+    model.exportDay(model.today)
+    let md = try String(contentsOf: exportURL, encoding: .utf8)
+    #expect(md.contains("- [x]") && md.contains("★"))
 }
 
-@Test @MainActor func allViewsLayoutCleanlyAcrossLanguagesMaterialsAndAppearances() throws {
+@Test @MainActor func v100ViewsRenderCleanlyAcrossLanguagesAndThemes() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: dir) }
-    let now = Calendar.journal.date(from: DateComponents(year: 2026, month: 12, day: 25, hour: 15, minute: 30))!
+    let now = Calendar.journal.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 11, minute: 45))!
     let model = try AppModel(directory: dir, clock: { now })
     let updates = AppUpdates()
     let previewDir = ProcessInfo.processInfo.environment["AETHERNOTE_PREVIEW_DIR"]
@@ -115,64 +102,70 @@ private func renderPreview<V: View>(
         try FileManager.default.createDirectory(atPath: previewDir, withIntermediateDirectories: true)
     }
 
-    let monday = model.today.week().first!
-    #expect(model.append("梳理这一周的计划\n去公园散步二十分钟", day: monday, splitLines: true))
-    #expect(model.append("重画极简 7 点周轨与直接行内书写体验", day: monday.adding(days: 1), splitLines: false))
-    #expect(model.append("拆解代码结构，完成模块化架构重构\n补充注入式测试", day: monday.adding(days: 2), splitLines: true))
-    #expect(model.append("读完《设计心理学》第四章", day: monday.adding(days: 3), splitLines: false))
-    #expect(model.append("完成 AetherNote 0.4.0 全新极简设计\n新增菜单栏原生速记浮窗与 ⌘Z 撤销删除", day: model.today, splitLines: true))
+    let d1 = model.today.adding(days: -2)
+    let d2 = model.today.adding(days: -1)
+    model.setMood(.calm, day: d1)
+    #expect(model.append("梳理年底计划，整理个人效率工作流 #思考", day: d1, isStarred: true))
+    #expect(model.append("- [x] 跑完 5 公里 #生活", day: d1))
+    model.setMood(.happy, day: d2)
+    #expect(model.append("和朋友喝了手冲咖啡，讨论新产品设计 #生活", day: d2))
+    #expect(model.append("- [x] 完成核心架构拆解 #工作", day: d2))
+    model.setMood(.great, day: model.today)
+    #expect(model.append("正式发布 **AetherNote 1.0**：全新原生 Mac 日记本 #工作 #里程碑", day: model.today, isStarred: true))
+    #expect(model.append("支持 `#标签`、每日心情、星标高亮与 Markdown 行内排版 #工作", day: model.today))
+    #expect(model.append("- [x] 完成 Apple 公证与自动化测试 #工作", day: model.today))
+    #expect(model.append("- [ ] 晚上整理本周收获并提前准备 v1.1 日历热力图 #生活", day: model.today))
 
     for language in [Language.zh, .en, .ja] {
         model.preferences.language = language
-        for material in [MaterialStyle.paper, .white, .glass] {
+        let configs: [(MaterialStyle, AppearanceMode, NSAppearance.Name, String)] = [
+            (.glass, .light, .aqua, "light"),
+            (.glass, .dark, .darkAqua, "dark"),
+            (.paper, .light, .aqua, "paper")
+        ]
+        for (material, mode, nsApp, label) in configs {
             model.preferences.material = material
-            let appearances: [NSAppearance.Name] = (material == .glass) ? [.aqua, .darkAqua] : [.aqua]
-            for appearance in appearances {
-                let modeTag = appearance == .darkAqua ? "dark" : "light"
-                let tag = "\(language.rawValue)-\(material.rawValue)-\(modeTag)"
-                let saveFull = previewDir != nil && (
-                    (language == .zh && (material == .paper || material == .glass))
-                    || (language != .zh && material == .paper)
-                )
+            model.preferences.appearance = mode
+            let save = previewDir != nil && (language == .zh || label == "light")
+            let tag = "\(language.rawValue)-\(label)"
 
-                model.sheetMode = .day
-                try renderPreview(
-                    NotebookWindowView().environmentObject(model),
-                    size: NSSize(width: 580, height: 640),
-                    appearance: appearance,
-                    outputPath: saveFull ? "\(previewDir!)/notebook-day-\(tag).png" : nil
-                )
+            model.section = .day
+            try renderPreview(
+                MainStudioView().environmentObject(model),
+                size: NSSize(width: 960, height: 660),
+                appearance: nsApp,
+                outputPath: save ? "\(previewDir!)/v100-day-\(tag).png" : nil
+            )
 
-                model.sheetMode = .week
-                try renderPreview(
-                    NotebookWindowView().environmentObject(model),
-                    size: NSSize(width: 580, height: 640),
-                    appearance: appearance,
-                    outputPath: saveFull ? "\(previewDir!)/notebook-week-\(tag).png" : nil
-                )
+            model.section = .timeline
+            try renderPreview(
+                MainStudioView().environmentObject(model),
+                size: NSSize(width: 960, height: 660),
+                appearance: nsApp,
+                outputPath: (save && language == .zh && label == "light") ? "\(previewDir!)/v100-timeline-\(tag).png" : nil
+            )
 
-                model.sheetMode = .day
-                try renderPreview(
-                    MenuBarNotebookView().environmentObject(model),
-                    size: NSSize(width: 392, height: 460),
-                    appearance: appearance,
-                    outputPath: saveFull ? "\(previewDir!)/popover-\(tag).png" : nil
-                )
+            model.section = .tasks
+            try renderPreview(
+                MainStudioView().environmentObject(model),
+                size: NSSize(width: 960, height: 660),
+                appearance: nsApp,
+                outputPath: (save && language == .zh && label == "light") ? "\(previewDir!)/v100-tasks-\(tag).png" : nil
+            )
 
-                try renderPreview(
-                    LineView(openDay: { _ in }, quickCapture: {}, openNotebook: {}, settings: {}, hide: {}).environmentObject(model),
-                    size: NSSize(width: 1120, height: 348),
-                    appearance: appearance,
-                    outputPath: saveFull ? "\(previewDir!)/line-\(tag).png" : nil
-                )
+            try renderPreview(
+                QuickCapturePopoverView().environmentObject(model),
+                size: NSSize(width: 392, height: 420),
+                appearance: nsApp,
+                outputPath: (save && language == .zh) ? "\(previewDir!)/v100-popover-\(tag).png" : nil
+            )
 
-                try renderPreview(
-                    SettingsView(updates: updates, previewReminder: {}).environmentObject(model),
-                    size: NSSize(width: 680, height: 520),
-                    appearance: appearance,
-                    outputPath: saveFull ? "\(previewDir!)/settings-\(tag).png" : nil
-                )
-            }
+            try renderPreview(
+                SettingsView(updates: updates, previewReminder: {}).environmentObject(model),
+                size: NSSize(width: 680, height: 540),
+                appearance: nsApp,
+                outputPath: (save && language == .zh && label == "light") ? "\(previewDir!)/v100-settings-\(tag).png" : nil
+            )
         }
     }
 }

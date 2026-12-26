@@ -87,7 +87,7 @@ struct DayColorPicker: View {
                 HStack {
                     ColorPicker(model.l("customColor"), selection: custom, supportsOpacity: false).font(.system(size: 12))
                     Button(model.l("applyColor")) { if let rgb = pendingRGB { model.setColor(rgb, day: day) } }
-                        .buttonStyle(SubtleButton(height: Tokens.Control.sm))
+                        .buttonStyle(ActionPillButton(height: Tokens.Control.sm))
                         .disabled(pendingRGB == nil || pendingRGB == selected.rgb)
                 }
                 HStack(spacing: 8) {
@@ -112,7 +112,7 @@ struct DayColorPicker: View {
                 Button { model.randomizeColor(day) } label: {
                     Label(model.l("randomColor"), systemImage: "shuffle")
                 }
-                .buttonStyle(SubtleButton(height: Tokens.Control.sm))
+                .buttonStyle(ActionPillButton(height: Tokens.Control.sm))
                 Spacer()
                 Text(pendingRGB == nil ? model.l("colorHexInvalid") : model.l(hasPendingColor ? "colorPending" : "colorSaved"))
                     .font(.system(size: 10))

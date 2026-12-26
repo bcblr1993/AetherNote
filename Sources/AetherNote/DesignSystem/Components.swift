@@ -1,4 +1,20 @@
 import SwiftUI
+import AetherNoteCore
+
+extension DayMood {
+    var color: Color {
+        Color(red: Double((rgb >> 16) & 255) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
+    }
+    var titleKey: String {
+        switch self {
+        case .great: return "moodGreat"
+        case .happy: return "moodHappy"
+        case .calm: return "moodCalm"
+        case .reflective: return "moodReflective"
+        case .tired: return "moodTired"
+        }
+    }
+}
 
 struct HairlineDivider: View {
     var inset: CGFloat = 0
@@ -8,13 +24,7 @@ struct HairlineDivider: View {
     @Environment(\.colorSchemeContrast) var contrast
 
     var body: some View {
-        let effectiveScheme: ColorScheme = model.preferences.material == .glass ? scheme : .light
-        let palette = Tokens.Palette.resolve(
-            material: model.preferences.material,
-            colorScheme: effectiveScheme,
-            reduceTransparency: reduceTransparency,
-            increasedContrast: contrast == .increased
-        )
+        let palette = model.palette(system: scheme, reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased)
         Rectangle()
             .fill(palette.hairline)
             .frame(height: contrast == .increased ? 1.0 : 0.5)
@@ -22,66 +32,53 @@ struct HairlineDivider: View {
     }
 }
 
-struct SubtleButton: ButtonStyle {
+struct ActionPillButton: ButtonStyle {
     var primary = false
-    var compact = false
     var height: CGFloat = Tokens.Control.sm
-    var accentTint: Color? = nil
+    var tint: Color? = nil
 
     func makeBody(configuration: Configuration) -> some View {
-        SubtleButtonBody(
-            configuration: configuration,
-            primary: primary,
-            compact: compact,
-            height: height,
-            accentTint: accentTint
-        )
+        ActionPillBody(configuration: configuration, primary: primary, height: height, tint: tint)
     }
 }
 
-private struct SubtleButtonBody: View {
+private struct ActionPillBody: View {
     let configuration: ButtonStyleConfiguration
     let primary: Bool
-    let compact: Bool
     let height: CGFloat
-    let accentTint: Color?
+    let tint: Color?
 
     @State private var hovered = false
     @EnvironmentObject var model: AppModel
     @Environment(\.isEnabled) var enabled
     @Environment(\.colorScheme) var scheme
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) var reduceTransparency
     @Environment(\.colorSchemeContrast) var contrast
 
-    private var effectiveScheme: ColorScheme { model.preferences.material == .glass ? scheme : .light }
-    private var radius: CGFloat { height <= Tokens.Control.sm ? Tokens.Radius.xs : Tokens.Radius.sm }
-
     var body: some View {
+        let effective = model.effectiveColorScheme(system: scheme)
+        let palette = model.palette(system: scheme, reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased)
+        let radius: CGFloat = height <= 28 ? Tokens.Radius.sm : Tokens.Radius.md
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         let animate = !reduceMotion && !model.reduceMotion
-        let fillTint = accentTint ?? Color.accentColor
+        let fill = tint ?? palette.accent
 
         configuration.label
             .font(.system(size: 12, weight: primary ? .semibold : .medium))
-            .foregroundStyle(primary ? Color.white : (effectiveScheme == .dark ? Color.white.opacity(0.90) : Color.black.opacity(0.82)))
-            .padding(.horizontal, compact ? 0 : 11)
-            .frame(minWidth: height, minHeight: height)
+            .foregroundStyle(primary ? Color.white : palette.primaryInk)
+            .padding(.horizontal, 11)
+            .frame(minHeight: height)
             .background {
                 if primary {
-                    shape.fill(fillTint.opacity(hovered ? 0.90 : 1.0))
+                    shape.fill(fill.opacity(hovered ? 0.90 : 1.0))
                 } else {
-                    shape.fill(
-                        effectiveScheme == .dark
-                            ? Color.white.opacity(hovered ? 0.12 : 0.06)
-                            : Color.black.opacity(hovered ? 0.08 : 0.04)
-                    )
+                    shape.fill(effective == .dark ? Color.white.opacity(hovered ? 0.12 : 0.065) : Color.black.opacity(hovered ? 0.075 : 0.04))
                 }
             }
             .overlay(
                 shape.strokeBorder(
-                    primary
-                        ? Color.white.opacity(contrast == .increased ? 0.45 : 0.12)
-                        : (effectiveScheme == .dark ? Color.white : Color.black).opacity(contrast == .increased ? 0.40 : 0.07),
+                    primary ? Color.white.opacity(0.12) : palette.hairline,
                     lineWidth: contrast == .increased ? 1.2 : 0.5
                 )
             )
@@ -98,36 +95,33 @@ struct GhostIconButton: View {
     let symbol: String
     let title: String
     var active = false
+    var activeColor: Color? = nil
     var size: CGFloat = Tokens.Control.sm
     var action: () -> Void
 
     @State private var hovered = false
     @EnvironmentObject var model: AppModel
     @Environment(\.colorScheme) var scheme
+    @Environment(\.accessibilityReduceTransparency) var reduceTransparency
+    @Environment(\.colorSchemeContrast) var contrast
     @Environment(\.isEnabled) var enabled
 
-    private var effectiveScheme: ColorScheme { model.preferences.material == .glass ? scheme : .light }
-
     var body: some View {
+        let effective = model.effectiveColorScheme(system: scheme)
+        let palette = model.palette(system: scheme, reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased)
+        let tint = activeColor ?? palette.accent
+
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: size <= 26 ? 12 : 13, weight: .medium))
-                .foregroundStyle(
-                    active
-                        ? Color.accentColor
-                        : (effectiveScheme == .dark
-                            ? Color.white.opacity(hovered ? 0.95 : 0.65)
-                            : Color.black.opacity(hovered ? 0.88 : 0.52))
-                )
+                .font(.system(size: size <= 24 ? 11.5 : 13, weight: .medium))
+                .foregroundStyle(active ? tint : (hovered ? palette.primaryInk : palette.secondaryInk))
                 .frame(width: size, height: size)
                 .background(
                     RoundedRectangle(cornerRadius: Tokens.Radius.xs, style: .continuous)
                         .fill(
                             active
-                                ? Color.accentColor.opacity(effectiveScheme == .dark ? 0.20 : 0.12)
-                                : (hovered
-                                    ? (effectiveScheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.06))
-                                    : .clear)
+                                ? tint.opacity(effective == .dark ? 0.20 : 0.12)
+                                : (hovered ? (effective == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.055)) : .clear)
                         )
                 )
                 .contentShape(Rectangle())
@@ -140,55 +134,98 @@ struct GhostIconButton: View {
     }
 }
 
+struct TagChip: View {
+    let tag: String
+    var active = false
+    var action: (() -> Void)? = nil
+
+    @EnvironmentObject var model: AppModel
+    @Environment(\.colorScheme) var scheme
+    @Environment(\.accessibilityReduceTransparency) var reduceTransparency
+    @Environment(\.colorSchemeContrast) var contrast
+
+    var body: some View {
+        let effective = model.effectiveColorScheme(system: scheme)
+        let palette = model.palette(system: scheme, reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased)
+
+        let label = Text("#\(tag)")
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(active ? Color.white : palette.accent)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2.5)
+            .background(
+                active ? palette.accent : palette.accent.opacity(effective == .dark ? 0.16 : 0.10),
+                in: Capsule(style: .continuous)
+            )
+
+        if let action {
+            Button(action: action) { label }.buttonStyle(.plain)
+        } else {
+            label
+        }
+    }
+}
+
 struct StatusPill: View {
     let text: String
     var accent = false
     var tint: Color? = nil
-    var showDot: Bool = true
+
     @EnvironmentObject var model: AppModel
-    @Environment(\.colorScheme) var colorScheme
+    @Environment(\.colorScheme) var scheme
+    @Environment(\.accessibilityReduceTransparency) var reduceTransparency
     @Environment(\.colorSchemeContrast) var contrast
 
     var body: some View {
-        let effectiveScheme: ColorScheme = model.preferences.material == .glass ? colorScheme : .light
-        let baseTint = tint ?? Color.accentColor
-        HStack(spacing: 5) {
-            if showDot && (accent || tint != nil) {
-                Circle().fill(baseTint).frame(width: 5.5, height: 5.5)
-            }
-            Text(text)
-                .font(.system(size: 11, weight: .semibold))
-                .monospacedDigit()
-                .lineLimit(1)
-        }
-        .foregroundStyle(
-            accent
-                ? (effectiveScheme == .dark ? Color.white.opacity(0.94) : baseTint)
-                : (contrast == .increased ? Color.primary : Color.secondary)
-        )
-        .padding(.horizontal, 8)
-        .frame(height: 22)
-        .background(
-            (accent ? baseTint.opacity(effectiveScheme == .dark ? 0.26 : 0.13) : (effectiveScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))),
-            in: Capsule(style: .continuous)
-        )
-        .overlay(
-            Capsule(style: .continuous).strokeBorder(
-                accent ? baseTint.opacity(contrast == .increased ? 0.65 : 0.25) : Color.primary.opacity(contrast == .increased ? 0.40 : 0.05),
-                lineWidth: contrast == .increased ? 1.0 : 0.5
+        let effective = model.effectiveColorScheme(system: scheme)
+        let palette = model.palette(system: scheme, reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased)
+        let baseTint = tint ?? palette.accent
+
+        Text(text)
+            .font(.system(size: 11, weight: .semibold))
+            .monospacedDigit()
+            .lineLimit(1)
+            .foregroundStyle(accent ? (effective == .dark ? Color.white.opacity(0.95) : baseTint) : palette.secondaryInk)
+            .padding(.horizontal, 8)
+            .frame(height: 22)
+            .background(
+                accent ? baseTint.opacity(effective == .dark ? 0.25 : 0.12) : palette.surface,
+                in: Capsule(style: .continuous)
             )
-        )
+            .overlay(
+                Capsule(style: .continuous).strokeBorder(
+                    accent ? baseTint.opacity(0.24) : palette.hairline,
+                    lineWidth: contrast == .increased ? 1.0 : 0.5
+                )
+            )
     }
 }
 
-struct CurrentWeekButton: View {
-    @EnvironmentObject var model: AppModel
+/// Renders inline Markdown (**bold**, *italic*, `code`, links) cleanly while preserving newlines.
+struct MarkdownLineText: View {
+    let text: String
+    var fontSize: CGFloat = 14.5
+    var color: Color
+    var strikethrough: Bool = false
+
     var body: some View {
-        Button { model.returnToCurrentWeek() } label: {
-            Text(model.l("thisWeek")).fixedSize()
+        if let attributed = try? AttributedString(
+            markdown: text,
+            options: AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        ) {
+            Text(attributed)
+                .font(.system(size: fontSize))
+                .lineSpacing(5)
+                .foregroundStyle(color)
+                .strikethrough(strikethrough, color: color.opacity(0.7))
+                .textSelection(.enabled)
+        } else {
+            Text(text)
+                .font(.system(size: fontSize))
+                .lineSpacing(5)
+                .foregroundStyle(color)
+                .strikethrough(strikethrough, color: color.opacity(0.7))
+                .textSelection(.enabled)
         }
-        .buttonStyle(SubtleButton(height: Tokens.Control.sm))
-        .accessibilityIdentifier("return-current-week")
-        .help(model.l("thisWeek"))
     }
 }

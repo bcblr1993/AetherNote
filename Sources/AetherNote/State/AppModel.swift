@@ -14,9 +14,11 @@ final class AppModel: ObservableObject {
     @Published var preferences: Preferences { didSet { savePreferences(); onPreferencesChanged?() } }
     private(set) var now: Date
     @Published private(set) var today: Day
-    @Published var week: Day
     @Published var activeDay: Day
-    @Published var sheetMode: NotebookSheetMode = .day
+    @Published var displayedMonth: Day
+    @Published var section: AppSection = .day
+    @Published var searchQuery: String = ""
+    @Published var selectedMoodFilter: DayMood? = nil
     @Published var focusToken = 0
     @Published var errorMessage: String? {
         didSet {
@@ -33,14 +35,11 @@ final class AppModel: ObservableObject {
     @Published var drafts: [String: String] = [:]
 
     var hasUnsavedEdit = false
-    var isDraggingLine = false
     var reminder: ReminderPolicy
 
     var onPreferencesChanged: (() -> Void)?
     var onReminderChanged: (() -> Void)?
     var onOpenDay: ((Day) -> Void)?
-    var onReturnToWeek: ((Day) -> Void)?
-    var onOpenReview: ((Day?) -> Void)?
     var onOpenSettings: (() -> Void)?
     var onError: ((String) -> Void)?
 
@@ -50,6 +49,7 @@ final class AppModel: ObservableObject {
     private var weekdayFormatters: [Language: DateFormatter] = [:]
     private var fullWeekdayFormatters: [Language: DateFormatter] = [:]
     private var monthDayFormatters: [Language: DateFormatter] = [:]
+    private var monthYearFormatters: [Language: DateFormatter] = [:]
     private var timeFormatters: [Language: DateFormatter] = [:]
 
     init(
@@ -65,8 +65,8 @@ final class AppModel: ObservableObject {
         let initialDay = Day(initial)
         now = initial
         today = initialDay
-        week = initialDay.week().first!
         activeDay = initialDay
+        displayedMonth = initialDay
         reminder = ReminderPolicy(startedAt: initial)
         journal = try disk.load()
         preferences = store.load(Preferences.self, filename: "preferences.json") ?? Preferences()
@@ -76,15 +76,24 @@ final class AppModel: ObservableObject {
 
     var l: (String) -> String { { Copy.text($0, self.preferences.language) } }
     var reduceMotion: Bool { !preferences.motion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-    var allWeekDays: [Day] { week.week() }
-    var isCurrentWeek: Bool { week == today.week().first }
+    var stats: JournalStats { journal.stats(asOf: today) }
+    var allTags: [(tag: String, count: Int)] { journal.allTags() }
 
-    var visibleDays: [Day] {
-        journal.arranged(
-            allWeekDays.filter {
-                preferences.showWeekends || (allWeekDays.firstIndex(of: $0) ?? 0) < 5 || !journal.records(on: $0).isEmpty || $0 == today
-            },
-            week: week
+    func effectiveColorScheme(system: ColorScheme) -> ColorScheme {
+        guard preferences.material == .glass else { return .light }
+        switch preferences.appearance {
+        case .system: return system
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+
+    func palette(system: ColorScheme, reduceTransparency: Bool, increasedContrast: Bool) -> Tokens.Palette {
+        Tokens.Palette.resolve(
+            material: preferences.material,
+            colorScheme: effectiveColorScheme(system: system),
+            reduceTransparency: reduceTransparency,
+            increasedContrast: increasedContrast
         )
     }
 
@@ -93,58 +102,60 @@ final class AppModel: ObservableObject {
     func weekday(_ day: Day) -> String {
         guard let date = day.date() else { return day.rawValue }
         let resolved = preferences.language.resolved
-        let formatter = weekdayFormatters[resolved] ?? {
-            let f = DateFormatter(); f.locale = resolved.locale; f.dateFormat = "EEE"
-            weekdayFormatters[resolved] = f; return f
+        let f = weekdayFormatters[resolved] ?? {
+            let df = DateFormatter(); df.locale = resolved.locale; df.dateFormat = "EEE"
+            weekdayFormatters[resolved] = df; return df
         }()
-        return formatter.string(from: date)
+        return f.string(from: date)
     }
 
     func fullWeekday(_ day: Day) -> String {
         guard let date = day.date() else { return day.rawValue }
         let resolved = preferences.language.resolved
-        let formatter = fullWeekdayFormatters[resolved] ?? {
-            let f = DateFormatter(); f.locale = resolved.locale; f.dateFormat = "EEEE"
-            fullWeekdayFormatters[resolved] = f; return f
+        let f = fullWeekdayFormatters[resolved] ?? {
+            let df = DateFormatter(); df.locale = resolved.locale; df.dateFormat = "EEEE"
+            fullWeekdayFormatters[resolved] = df; return df
         }()
-        return formatter.string(from: date)
+        return f.string(from: date)
     }
 
     func editorialDate(_ day: Day) -> String {
         guard let date = day.date() else { return day.rawValue }
         let resolved = preferences.language.resolved
-        let formatter = monthDayFormatters[resolved] ?? {
-            let f = DateFormatter()
-            f.locale = resolved.locale
-            f.setLocalizedDateFormatFromTemplate(resolved == .en ? "MMM d" : "MMMMd")
-            monthDayFormatters[resolved] = f
-            return f
+        let f = monthDayFormatters[resolved] ?? {
+            let df = DateFormatter()
+            df.locale = resolved.locale
+            df.setLocalizedDateFormatFromTemplate(resolved == .en ? "MMM d" : "MMMMd")
+            monthDayFormatters[resolved] = df
+            return df
         }()
-        return formatter.string(from: date)
+        return f.string(from: date)
+    }
+
+    func monthYearLabel(_ day: Day) -> String {
+        guard let date = day.date() else { return day.rawValue }
+        let resolved = preferences.language.resolved
+        let f = monthYearFormatters[resolved] ?? {
+            let df = DateFormatter()
+            df.locale = resolved.locale
+            df.setLocalizedDateFormatFromTemplate("yMMMM")
+            monthYearFormatters[resolved] = df
+            return df
+        }()
+        return f.string(from: date)
     }
 
     func entryTime(_ date: Date) -> String {
         let resolved = preferences.language.resolved
-        let formatter = timeFormatters[resolved] ?? {
-            let f = DateFormatter(); f.locale = resolved.locale; f.timeStyle = .short; f.dateStyle = .none
-            timeFormatters[resolved] = f; return f
+        let f = timeFormatters[resolved] ?? {
+            let df = DateFormatter(); df.locale = resolved.locale; df.timeStyle = .short; df.dateStyle = .none
+            timeFormatters[resolved] = df; return df
         }()
-        return formatter.string(from: date)
+        return f.string(from: date)
     }
 
     func entryCount(_ count: Int) -> String { "\(count) \(l(count == 1 ? "entry" : "entries"))" }
     func shortDate(_ day: Day) -> String { String(day.rawValue.suffix(5)).replacingOccurrences(of: "-", with: "/") }
-
-    func weekLabel(for weekStart: Day, today: Day) -> String {
-        let days = weekStart.week()
-        guard let start = days.first, let end = days.last else { return shortDate(weekStart) }
-        let currentYear = today.rawValue.prefix(4), startYear = start.rawValue.prefix(4), endYear = end.rawValue.prefix(4)
-        if startYear != endYear { return "\(startYear)/\(shortDate(start)) — \(endYear)/\(shortDate(end))" }
-        if startYear != currentYear { return "\(startYear)/\(shortDate(start)) — \(shortDate(end))" }
-        return "\(shortDate(start)) — \(shortDate(end))"
-    }
-
-    var weekLabel: String { weekLabel(for: week, today: today) }
     func canEdit(_ day: Day) -> Bool { journal.canEdit(day, now: clock()) }
 
     // MARK: - Clock & Reminders
@@ -156,7 +167,10 @@ final class AppModel: ObservableObject {
         now = current
         if currentDay != oldToday {
             today = currentDay
-            if week == oldToday.week().first { week = currentDay.week().first! }
+            if activeDay == oldToday {
+                activeDay = currentDay
+                displayedMonth = currentDay
+            }
         }
     }
 
@@ -201,9 +215,26 @@ final class AppModel: ObservableObject {
     }
 
     @discardableResult
-    func append(_ text: String, day: Day, splitLines: Bool = false) -> Bool {
+    func append(
+        _ text: String,
+        day: Day,
+        splitLines: Bool = false,
+        isTask: Bool = false,
+        isStarred: Bool = false,
+        attachments: [String] = []
+    ) -> Bool {
         let date = clock()
-        guard transact({ try $0.append(text, on: day, now: date, splitLines: splitLines) }) else { return false }
+        guard transact({
+            try $0.append(
+                text,
+                on: day,
+                now: date,
+                splitLines: splitLines,
+                isTask: isTask,
+                isStarred: isStarred,
+                attachments: attachments
+            )
+        }) else { return false }
         refreshClock(date)
         drafts[day.rawValue] = nil
         flushDrafts()
@@ -216,6 +247,23 @@ final class AppModel: ObservableObject {
         guard transact({ try $0.edit(entry.id, text: text, on: day, now: clock()) }) else { return false }
         didRecord()
         return true
+    }
+
+    func toggleStar(_ entry: Entry, day: Day) {
+        _ = transact { try $0.toggleStar(entry.id, on: day, now: clock()) }
+    }
+
+    func toggleTask(_ entry: Entry, day: Day) {
+        _ = transact { try $0.toggleTask(entry.id, on: day, now: clock()) }
+    }
+
+    func toggleTaskCompleted(_ entry: Entry, day: Day) {
+        _ = transact { try $0.toggleTaskCompleted(entry.id, on: day, now: clock()) }
+    }
+
+    func setMood(_ mood: DayMood?, day: Day) {
+        let next: DayMood? = (journal.mood(on: day) == mood) ? nil : mood
+        _ = transact { try $0.setMood(next, on: day, now: clock()) }
     }
 
     func remove(_ entry: Entry, day: Day, allowUndo: Bool = true) {
@@ -246,27 +294,26 @@ final class AppModel: ObservableObject {
         pendingUndo = nil
     }
 
-    // MARK: - Navigation & Selection
+    // MARK: - Navigation
 
-    func selectDay(_ day: Day, switchToDayMode: Bool = true) {
-        if let weekStart = day.week().first { week = weekStart }
+    func openDay(_ day: Day) {
         activeDay = day
-        if switchToDayMode { sheetMode = .day }
+        displayedMonth = day
+        section = .day
+        searchQuery = ""
         focusToken += 1
     }
 
-    func returnToCurrentWeek() {
+    func openToday() {
         refreshClock()
-        week = today.week().first!
+        openDay(today)
     }
 
-    func jumpTo(date: Date) {
-        week = Day(date).week().first!
+    func shiftDisplayedMonth(_ delta: Int) {
+        displayedMonth = displayedMonth.adding(months: delta)
     }
 
-    func navigateWeek(_ offset: Int) { week = week.adding(days: 7 * offset) }
-
-    // MARK: - Drafts & Preferences
+    // MARK: - Drafts, Preferences & Colors
 
     func setDraft(_ value: String, day: Day) {
         drafts[day.rawValue] = value.isEmpty ? nil : value
@@ -297,30 +344,13 @@ final class AppModel: ObservableObject {
             drafts[day.rawValue] = nil
             flushDrafts()
         }
+        openDay(current)
         onOpenDay?(current)
     }
-
-    // MARK: - Colors & Arrangement
 
     func dayColor(_ day: Day) -> DayColor { journal.color(on: day) }
     func setColor(_ rgb: UInt32, day: Day) { _ = transact { try $0.setColor(DayColor(rgb: rgb), on: day) } }
     func randomizeColor(_ day: Day) { _ = transact { try $0.randomizeColor(on: day) } }
-
-    func reorder(_ day: Day, to target: Day) {
-        var order = visibleDays
-        guard let a = order.firstIndex(of: day), let b = order.firstIndex(of: target), a != b else { return }
-        order.remove(at: a)
-        order.insert(day, at: b)
-        _ = transact { try $0.arrange(order, week: week) }
-    }
-
-    func move(_ day: Day, by offset: Int) {
-        let days = visibleDays
-        guard let i = days.firstIndex(of: day), days.indices.contains(i + offset) else { return }
-        reorder(day, to: days[i + offset])
-    }
-
-    func tidy() { if transact({ $0.tidy(week: week) }) { showToast(l("tidied")) } }
 
     // MARK: - Clipboard, Export & Backup
 
@@ -329,9 +359,7 @@ final class AppModel: ObservableObject {
         showToast(l("copied"))
     }
 
-    func openDataFolder() {
-        dialogs.openDirectory(disk.directory)
-    }
+    func openDataFolder() { dialogs.openDirectory(disk.directory) }
 
     func showToast(_ text: String) {
         toastTask?.cancel()
@@ -342,10 +370,10 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func exportWeek() {
-        let md = journal.markdown(week: week)
+    func exportDays(_ days: [Day], title: String, defaultFilename: String) {
+        let md = journal.markdown(days: days, title: title)
         let result = dialogs.saveFile(
-            defaultName: "AetherNote-\(week.rawValue).md",
+            defaultName: defaultFilename,
             contentType: UTType(filenameExtension: "md") ?? .plainText
         ) { url in
             try md.write(to: url, atomically: true, encoding: .utf8)
@@ -355,6 +383,15 @@ final class AppModel: ObservableObject {
         case .success(false): break
         case .failure(let error): errorMessage = error.localizedDescription
         }
+    }
+
+    func exportDay(_ day: Day) {
+        exportDays([day], title: day.rawValue, defaultFilename: "AetherNote-\(day.rawValue).md")
+    }
+
+    func exportAllMarkdown() {
+        let allDays = journal.entries.keys.sorted().map { Day(rawValue: $0) }
+        exportDays(allDays, title: "AetherNote", defaultFilename: "AetherNote-journal-\(today.rawValue).md")
     }
 
     func exportBackup() {

@@ -3,7 +3,7 @@ import pathlib, re
 
 root = pathlib.Path(__file__).resolve().parents[1]
 source = (root / "Sources/AetherNote/Support/Localization.swift").read_text()
-rows = re.findall(r'"([A-Za-z]+)": \[([^\]]+)\]', source)
+rows = re.findall(r'"([A-Za-z]+)": \[(.*)\],?$', source, re.M)
 assert rows, "No localization entries found."
 keys = set()
 for key, row in rows:

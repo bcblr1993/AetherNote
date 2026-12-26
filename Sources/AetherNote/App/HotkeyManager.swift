@@ -1,12 +1,11 @@
 import Carbon
 
-/// Registers and releases AetherNote's global Carbon hotkeys.
+/// Registers and releases AetherNote's global Carbon hotkeys (⌃⌥N Quick Capture, ⌃⌥J Main Studio).
 @MainActor
 final class HotkeyManager {
     enum Shortcut: UInt32 {
-        case popover = 1
-        case clothesline = 2
-        case notebook = 3
+        case quickCapture = 1
+        case studio = 2
     }
 
     private var hotKeys: [EventHotKeyRef] = []
@@ -41,12 +40,7 @@ final class HotkeyManager {
             return noErr
         }, 1, &spec, pointer, &handler)
 
-        let bindings: [(Shortcut, UInt32)] = [
-            (.popover, UInt32(kVK_ANSI_N)),
-            (.clothesline, UInt32(kVK_ANSI_L)),
-            (.notebook, UInt32(kVK_ANSI_J))
-        ]
-        for (shortcut, key) in bindings {
+        for (shortcut, key) in [(Shortcut.quickCapture, UInt32(kVK_ANSI_N)), (Shortcut.studio, UInt32(kVK_ANSI_J))] {
             var ref: EventHotKeyRef?
             let status = RegisterEventHotKey(
                 key,

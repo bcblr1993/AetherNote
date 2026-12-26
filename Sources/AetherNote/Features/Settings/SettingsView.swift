@@ -5,7 +5,6 @@ import AetherNoteCore
 
 enum SettingsTab: String, CaseIterable, Identifiable {
     case appearance
-    case clothesline
     case reminders
     case data
     case updates
@@ -14,16 +13,14 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .appearance: return "paintpalette"
-        case .clothesline: return "rectangle.topthird.inset.filled"
         case .reminders: return "bell.badge"
-        case .data: return "lock.shield"
+        case .data: return "externaldrive"
         case .updates: return "arrow.triangle.2.circlepath"
         }
     }
     var titleKey: String {
         switch self {
         case .appearance: return "appearance"
-        case .clothesline: return "clothesline"
         case .reminders: return "reminders"
         case .data: return "data"
         case .updates: return "appUpdates"
@@ -39,25 +36,23 @@ struct SettingsView: View {
     @State private var selectedTab: SettingsTab = .appearance
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
-    private var effectiveScheme: ColorScheme { model.preferences.material == .glass ? colorScheme : .light }
+    private var effectiveScheme: ColorScheme { model.effectiveColorScheme(system: scheme) }
     private var palette: Tokens.Palette {
-        Tokens.Palette.resolve(
-            material: model.preferences.material,
-            colorScheme: effectiveScheme,
-            reduceTransparency: reduceTransparency,
-            increasedContrast: contrast == .increased
-        )
+        model.palette(system: scheme, reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased)
     }
 
     var body: some View {
         HStack(spacing: 0) {
             sidebar
                 .frame(width: 192)
-                .background(palette.chrome)
+                .background {
+                    if palette.usesGlass { NativeSidebarGlass().ignoresSafeArea() }
+                    palette.sidebar.ignoresSafeArea()
+                }
 
             Rectangle()
                 .fill(palette.hairline)
@@ -65,7 +60,7 @@ struct SettingsView: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(model.l(selectedTab.titleKey))
-                    .font(.system(size: 20, weight: .semibold, design: .rounded))
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
                     .foregroundStyle(palette.primaryInk)
                     .padding(.horizontal, 28)
                     .padding(.top, 26)
@@ -77,7 +72,6 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         switch selectedTab {
                         case .appearance: appearancePane
-                        case .clothesline: clotheslinePane
                         case .reminders: remindersPane
                         case .data: dataPane
                         case .updates: updatesPane
@@ -90,18 +84,19 @@ struct SettingsView: View {
                 if let toast = model.toast {
                     Text(toast)
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(palette.accent)
                         .padding(.horizontal, 28)
                         .padding(.bottom, 14)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(palette.canvas.ignoresSafeArea())
         }
         .toggleStyle(.switch)
         .controlSize(.small)
-        .sheetShell(radius: Tokens.Radius.window)
-        .ignoresSafeArea()
-        .frame(minWidth: 640, minHeight: 480)
+        .foregroundStyle(palette.primaryInk)
+        .environment(\.colorScheme, effectiveScheme)
+        .frame(minWidth: 640, minHeight: 500)
         .onAppear { launchAtLogin = SMAppService.mainApp.status == .enabled }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -110,14 +105,14 @@ struct SettingsView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Spacer().frame(height: 44)
+            Spacer().frame(height: 42)
             ForEach(SettingsTab.allCases) { tab in
                 let active = selectedTab == tab
                 Button { selectedTab = tab } label: {
                     HStack(spacing: 9) {
                         Image(systemName: tab.symbol)
                             .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(active ? Color.accentColor : palette.secondaryInk)
+                            .foregroundStyle(active ? palette.accent : palette.secondaryInk)
                             .frame(width: 18)
                         Text(model.l(tab.titleKey))
                             .font(.system(size: 12.5, weight: active ? .semibold : .medium))
@@ -129,12 +124,8 @@ struct SettingsView: View {
                     .padding(.horizontal, 10)
                     .frame(height: 32)
                     .background(
-                        RoundedRectangle(cornerRadius: Tokens.Radius.xs, style: .continuous)
-                            .fill(active ? palette.elevated : .clear)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Tokens.Radius.xs, style: .continuous)
-                            .strokeBorder(active ? palette.hairline : .clear, lineWidth: 0.5)
+                        RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous)
+                            .fill(active ? palette.accent.opacity(effectiveScheme == .dark ? 0.18 : 0.11) : .clear)
                     )
                     .contentShape(Rectangle())
                 }
@@ -156,8 +147,6 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Panes
-
     private var appearancePane: some View {
         VStack(alignment: .leading, spacing: 16) {
             card {
@@ -172,7 +161,25 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                     .frame(maxWidth: .infinity)
                 }
+
+                HairlineDivider()
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(model.l("colorSchemeLabel"))
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(palette.secondaryInk)
+                    Picker(model.l("colorSchemeLabel"), selection: $model.preferences.appearance) {
+                        Text(model.l("appearanceSystem")).tag(AppearanceMode.system)
+                        Text(model.l("appearanceLight")).tag(AppearanceMode.light)
+                        Text(model.l("appearanceDark")).tag(AppearanceMode.dark)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .disabled(model.preferences.material != .glass)
+                    .frame(maxWidth: .infinity)
+                }
             }
+
             card {
                 Text(model.l("theme"))
                     .font(.system(size: 12, weight: .semibold))
@@ -183,8 +190,11 @@ struct SettingsView: View {
                     }
                 }
                 HairlineDivider()
+                settingToggle("showMenuBar", value: $model.preferences.showMenuBarIcon)
+                HairlineDivider()
                 settingToggle("motion", value: $model.preferences.motion)
             }
+
             card {
                 Text(model.l("shortcut"))
                     .font(.system(size: 11.5))
@@ -202,20 +212,20 @@ struct SettingsView: View {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .fill(
                             style == .glass
-                                ? AnyShapeStyle(LinearGradient(colors: [Color(white: 0.16), Color(white: 0.08)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                ? AnyShapeStyle(LinearGradient(colors: [Color(red: 0.10, green: 0.12, blue: 0.18), Color(red: 0.06, green: 0.07, blue: 0.10)], startPoint: .topLeading, endPoint: .bottomTrailing))
                                 : style == .paper
-                                    ? AnyShapeStyle(Color(red: 0.988, green: 0.976, blue: 0.945))
+                                    ? AnyShapeStyle(Color(red: 0.990, green: 0.980, blue: 0.955))
                                     : AnyShapeStyle(Color.white)
                         )
                     Image(systemName: style == .glass ? "drop.halffull" : style == .paper ? "doc.text" : "square")
-                        .font(.system(size: 18, weight: .light))
-                        .foregroundStyle(style == .glass ? Color.white.opacity(0.9) : Color(white: 0.2))
+                        .font(.system(size: 17, weight: .light))
+                        .foregroundStyle(style == .glass ? Color.white.opacity(0.92) : Color(white: 0.2))
                 }
-                .frame(height: 50)
+                .frame(height: 48)
                 .padding(3)
                 .overlay(
                     RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous)
-                        .strokeBorder(selected ? Color.accentColor : palette.hairline, lineWidth: selected ? 1.5 : 0.5)
+                        .strokeBorder(selected ? palette.accent : palette.hairline, lineWidth: selected ? 1.5 : 0.5)
                 )
                 Text(model.l(style.rawValue))
                     .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
@@ -229,45 +239,19 @@ struct SettingsView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private var clotheslinePane: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            card {
-                settingToggle("lineEnabled", value: $model.preferences.lineEnabled)
-                Text(model.l("lineControlHint"))
-                    .font(.system(size: 11.5)).foregroundStyle(palette.secondaryInk).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-                HairlineDivider()
-                settingToggle("edge", value: $model.preferences.edgeReveal).disabled(!model.preferences.lineEnabled)
-                Text(model.l("edgeHint"))
-                    .font(.system(size: 11.5)).foregroundStyle(palette.secondaryInk).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-                HairlineDivider()
-                settingToggle("weekend", value: $model.preferences.showWeekends)
-            }
-            card {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(model.l("tidy")).font(.system(size: 13, weight: .medium))
-                        Text(model.weekLabel).font(.system(size: 11.5)).monospacedDigit().foregroundStyle(palette.secondaryInk)
-                    }
-                    Spacer()
-                    Button { model.tidy() } label: { Label(model.l("tidy"), systemImage: "sparkles").fixedSize() }
-                        .buttonStyle(SubtleButton(height: Tokens.Control.sm))
-                        .help(model.l("tidyHint"))
-                        .accessibilityIdentifier("tidy-line-settings")
-                }
-            }
-        }
-    }
-
     private var remindersPane: some View {
         card {
             settingToggle("hourly", value: $model.preferences.reminders)
             Text(model.l("reminderInfo"))
-                .font(.system(size: 11.5)).foregroundStyle(palette.secondaryInk).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: 11.5))
+                .foregroundStyle(palette.secondaryInk)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
             HairlineDivider()
             HStack {
                 Spacer()
                 Button(model.l("previewReminder"), action: previewReminder)
-                    .buttonStyle(SubtleButton(height: Tokens.Control.sm))
+                    .buttonStyle(ActionPillButton(height: Tokens.Control.sm))
             }
         }
     }
@@ -276,19 +260,26 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 16) {
             card {
                 Text(model.l("localInfo"))
-                    .font(.system(size: 11.5)).foregroundStyle(palette.secondaryInk).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(palette.secondaryInk)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) {
-                        Button(model.l("openData")) { model.openDataFolder() }.buttonStyle(SubtleButton(height: Tokens.Control.sm)).fixedSize()
-                        Button(model.l("backup")) { model.exportBackup() }.buttonStyle(SubtleButton(height: Tokens.Control.sm)).fixedSize()
-                        Button(model.l("restore")) { model.importBackup() }.buttonStyle(SubtleButton(height: Tokens.Control.sm)).fixedSize().accessibilityIdentifier("restore-backup")
+                        Button(model.l("openData")) { model.openDataFolder() }.buttonStyle(ActionPillButton(height: Tokens.Control.sm)).fixedSize()
+                        Button(model.l("export")) { model.exportAllMarkdown() }.buttonStyle(ActionPillButton(height: Tokens.Control.sm)).fixedSize()
+                        Button(model.l("backup")) { model.exportBackup() }.buttonStyle(ActionPillButton(height: Tokens.Control.sm)).fixedSize()
+                        Button(model.l("restore")) { model.importBackup() }.buttonStyle(ActionPillButton(height: Tokens.Control.sm)).fixedSize().accessibilityIdentifier("restore-backup")
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 8) {
-                            Button(model.l("openData")) { model.openDataFolder() }.buttonStyle(SubtleButton(height: Tokens.Control.sm)).fixedSize()
-                            Button(model.l("backup")) { model.exportBackup() }.buttonStyle(SubtleButton(height: Tokens.Control.sm)).fixedSize()
+                            Button(model.l("openData")) { model.openDataFolder() }.buttonStyle(ActionPillButton(height: Tokens.Control.sm)).fixedSize()
+                            Button(model.l("export")) { model.exportAllMarkdown() }.buttonStyle(ActionPillButton(height: Tokens.Control.sm)).fixedSize()
                         }
-                        Button(model.l("restore")) { model.importBackup() }.buttonStyle(SubtleButton(height: Tokens.Control.sm)).fixedSize().accessibilityIdentifier("restore-backup")
+                        HStack(spacing: 8) {
+                            Button(model.l("backup")) { model.exportBackup() }.buttonStyle(ActionPillButton(height: Tokens.Control.sm)).fixedSize()
+                            Button(model.l("restore")) { model.importBackup() }.buttonStyle(ActionPillButton(height: Tokens.Control.sm)).fixedSize().accessibilityIdentifier("restore-backup")
+                        }
                     }
                 }
             }
@@ -316,7 +307,7 @@ struct SettingsView: View {
                 }
                 Spacer()
                 Button(model.l("checkUpdates")) { updates.check() }
-                    .buttonStyle(SubtleButton(primary: true, height: Tokens.Control.md))
+                    .buttonStyle(ActionPillButton(primary: true, height: Tokens.Control.md))
                     .disabled(!updates.canCheck)
             }
             HairlineDivider()
